@@ -10,10 +10,11 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.abdulali.powermonitor"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val store = System.getenv("PM_KEYSTORE")
@@ -26,7 +27,13 @@ android {
         }
     }
     buildTypes {
-        debug { if (store != null) signingConfig = signingConfigs.getByName("stable") }
+        debug {
+            if (providers.gradleProperty("dashboardCheck").isPresent) {
+                applicationIdSuffix = ".dashboardcheck"
+                resValue("string", "check_name", "Power Monitor Check")
+                manifestPlaceholders["appLabel"] = "@string/check_name"
+            }
+        }
         release { if (store != null) signingConfig = signingConfigs.getByName("stable") }
     }
     compileOptions {

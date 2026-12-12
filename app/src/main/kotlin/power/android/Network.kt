@@ -27,28 +27,37 @@ fun Context.wifiAddress(): Inet4Address? {
 }
 
 object Tls {
-    private const val alias = "power-monitor-tls-v1"
-    @Synchronized fun identity(): Pair<SSLContext,String> {
+    @Synchronized fun identity(ec: Boolean): Pair<SSLContext,String> {
+        val alias = if(ec) "power-monitor-tls-ec-v1" else "power-monitor-tls-v1"
+        val algorithm = if(ec) "EC" else "RSA"
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (!store.containsAlias(alias)) {
             val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
-                .setKeySize(2048)
-                .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1,KeyProperties.SIGNATURE_PADDING_RSA_PSS)
-                .setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512)
+                .apply {
+                    if (ec) {
+                        setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1"))
+                        // Conscrypt supplies a precomputed digest to Android Keystore.
+                        setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256)
+                    } else {
+                        setKeySize(2048)
+                        setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1,KeyProperties.SIGNATURE_PADDING_RSA_PSS)
+                        setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512)
+                    }
+                }
                 .setCertificateSubject(X500Principal("CN=Power Monitor"))
                 .setCertificateNotAfter(Date(System.currentTimeMillis()+10L*365*86400000))
                 .build()
-            KeyPairGenerator.getInstance("RSA","AndroidKeyStore").apply { initialize(spec); generateKeyPair() }
+            KeyPairGenerator.getInstance(algorithm,"AndroidKeyStore").apply { initialize(spec); generateKeyPair() }
         }
         val key = store.getKey(alias,null) as PrivateKey
         val cert = store.getCertificate(alias) as X509Certificate
         val km = object : X509ExtendedKeyManager() {
             override fun chooseServerAlias(type: String,issuers: Array<out Principal>?,socket: Socket?) =
-                if (type=="RSA") alias else null
+                if (type==algorithm) alias else null
             override fun chooseEngineServerAlias(type: String,issuers: Array<out Principal>?,engine: SSLEngine?) =
-                if (type=="RSA") alias else null
+                if (type==algorithm) alias else null
             override fun getServerAliases(type: String,issuers: Array<out Principal>?) =
-                if(type=="RSA") arrayOf(alias) else null
+                if(type==algorithm) arrayOf(alias) else null
             override fun getPrivateKey(name: String?) = key.takeIf { name==alias }
             override fun getCertificateChain(name: String?) = arrayOf(cert).takeIf { name==alias }
             override fun getClientAliases(type: String?,issuers: Array<out Principal>?): Array<String>? = null

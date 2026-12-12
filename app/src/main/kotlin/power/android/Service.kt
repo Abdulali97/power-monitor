@@ -185,15 +185,34 @@ class MonitorService : Service() {
                 if (address==null) app.network.value=NetworkState(if(enabled) "Waiting for private Wi-Fi" else "Off")
                 else if(server==null) {
                     try {
-                        val (tls,sha) = Tls.identity()
+                        val ec = app.prefs.getBoolean("ecTls",false)
+                        val (tls,sha) = Tls.identity(ec)
                         val g = Gateway(api,tls,address,port) { name ->
                             runCatching { assets.open(name).use { it.readBytes() } }.getOrNull()
                         }
                         server=g
                         g.start()
-                        app.network.value=NetworkState(if(address.isLoopbackAddress) "ADB only" else "Online",g.url,sha)
+                        app.network.value=NetworkState("Checking HTTPS…")
+                        try {
+                            probeDashboard(address,port,sha)
+                        } catch (failure: javax.net.ssl.SSLException) {
+                            if(!ec) app.prefs.edit { putBoolean("ecTls",true) }
+                            throw failure
+                        }
+                        app.network.value=NetworkState(if(address.isLoopbackAddress) "ADB only" else "Online on phone",g.url,sha)
                     } catch (_: java.net.BindException) { app.network.value=NetworkState("Port in use. Choose another port.") }
-                    catch (_: Exception) { app.network.value=NetworkState("Could not start HTTPS. Check Wi-Fi and Keystore.") }
+                    catch (e: Exception) {
+                        server?.close()
+                        server=null
+                        val reason = when(e) {
+                            is javax.net.ssl.SSLException -> "TLS handshake failed"
+                            is java.net.SocketTimeoutException -> "Phone connection timed out"
+                            is java.io.IOException -> "Cannot reach local listener"
+                            is IllegalStateException -> "Dashboard page unavailable"
+                            else -> "Check Wi-Fi and Keystore"
+                        }
+                        app.network.value=NetworkState(reason)
+                    }
                 }
                 delay(2500)
             }

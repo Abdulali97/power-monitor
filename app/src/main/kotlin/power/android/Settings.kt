@@ -104,6 +104,15 @@ import power.*
             }
             Image(image,"Dashboard URL QR code",Modifier.size(160.dp).align(Alignment.CenterHorizontally))
             Raw(net.url)
+            val browser = androidx.compose.ui.platform.LocalUriHandler.current
+            var browserError by remember(net.url) { mutableStateOf(false) }
+            OutlinedButton({
+                browserError = runCatching { browser.openUri(net.url) }.isFailure
+            }) { Text("Open dashboard") }
+            if(browserError) Note("Open the full HTTPS address in a browser.")
+            Note(if(net.status=="ADB only")
+                "This address works on this phone only. Select Private Wi-Fi for direct access from another device, or use adb forward."
+                else "Use the full https:// address and port on the same Wi-Fi. If only this phone connects, check guest Wi-Fi, client isolation and VPN routing.")
             Note("Verify this SHA-256 fingerprint in your browser before accepting the self-signed certificate or entering a code.")
             Raw(net.fingerprint)
             Note("One-use viewer code · rotates after five minutes")

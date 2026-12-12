@@ -19,8 +19,12 @@ class GatewayTest {
             val access=Access()
             val api=Api(m,access,Console(m){"test"})
             val token=access.pair(access.pairCode())!!.token
-            Gateway(api,tls,InetAddress.getByName("127.0.0.1"),0) { null }.use { g ->
+            Gateway(api,tls,InetAddress.getByName("127.0.0.1"),0) { if(it=="index.html") "ok".toByteArray() else null }.use { g ->
                 g.start()
+                val ip = InetAddress.getByName("127.0.0.1")
+                val port = g.host.substringAfter(':').toInt()
+                probeDashboard(ip,port,sha)
+                assertThrows(SSLException::class.java) { probeDashboard(ip,port,"wrong") }
                 fun request(host:String=g.host,extra:String=""): Int {
                     val socket=client.socketFactory.createSocket("127.0.0.1",g.host.substringAfter(':').toInt()) as SSLSocket
                     return socket.use {

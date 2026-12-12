@@ -46,6 +46,13 @@ jobs:
           name: power-monitor-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Build isolated dashboard check for existing debug installations
+        run: ./gradlew :app:assembleDebug -PdashboardCheck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: power-monitor-dashboard-check
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Browser tests
         run: |
           cd web
