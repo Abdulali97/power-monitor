@@ -15,7 +15,7 @@ concurrency:
 jobs:
   android:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +32,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - run: make setup
       - name: Build, test and lint
         run: |
