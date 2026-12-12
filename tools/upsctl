@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Local Power Monitor client. Only a verified TLS peer receives a credential."""
+import argparse
+import getpass
+import hashlib
+import hmac
+import http.client
+import ipaddress
+import json
+import os
+from pathlib import Path
+import ssl
+import sys
+import tempfile
+from urllib.parse import urlsplit
+
+os.umask(0o077)
+config = Path(os.getenv("XDG_CONFIG_HOME", Path.home()/".config"))/"power-monitor"/"session.json"
+
+
+def request(session, path, body=None):
+    endpoint = urlsplit(session["url"])
+    address = ipaddress.IPv4Address(endpoint.hostname or "")
+    if endpoint.scheme != "https" or not (address.is_loopback or address.is_private):
+        raise ValueError("Use an https://private-ip:port address")
+    # The out-of-band SHA-256 pin authenticates the self-signed certificate.
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    conn = http.client.HTTPSConnection(str(address), endpoint.port or 9443, context=ctx, timeout=20)
+    try:
+        conn.connect()
+        cert = conn.sock.getpeercert(binary_form=True)
+        actual = hashlib.sha256(cert).hexdigest()
+        if not hmac.compare_digest(session["pin"], actual):
+            raise ValueError("Certificate mismatch. Check the SHA-256 fingerprint on the phone.")
+        conn.auto_open = False
+        headers = {"Content-Type": "application/json"}
+        if "token" in session:
+            headers["Authorization"] = "Bearer " + session["token"]
+        conn.request("GET" if body is None else "POST", "/api/v1/"+path,
+                     body=None if body is None else json.dumps(body), headers=headers)
+        response = conn.getresponse()
+        result = json.load(response)
+        if response.status != 200:
+            raise ValueError(result.get("error", "HTTP "+str(response.status)))
+        return result
+    finally:
+        conn.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    pair = commands.add_parser("pair")
+    pair.add_argument("url")
+    pair.add_argument("fingerprint", help="SHA-256 shown by the phone")
+    commands.add_parser("query").add_argument("command")
+    commands.add_parser("execute").add_argument("operation", nargs="+")
+    for action in ("all","status","health","power","battery","device","alarms","history",
+                   "outages","statistics","snapshot","logs","export","logout"):
+        commands.add_parser(action)
+    args = parser.parse_args()
+    if args.action == "pair":
+        session = {"url": args.url, "pin": args.fingerprint.replace(":", "").lower()}
+        code = getpass.getpass("One-use code: ").strip().upper()
+        data = request(session, "pair", {"code": code})["data"]
+        session["token"] = data["token"]
+        config.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w",dir=config.parent,delete=False) as out:
+            json.dump(session,out)
+        os.replace(out.name,config)
+        print("Paired as", "developer" if data["developer"] else "viewer")
+        return
+    if not config.exists():
+        parser.error("First run upsctl pair URL SHA256")
+    session = json.loads(config.read_text())
+    body = None
+    path = args.action
+    if args.action == "query":
+        path,body = "developer/query",{"command": args.command}
+    elif args.action == "execute":
+        path,body = "developer/execute",{"command": " ".join(args.operation)}
+    elif args.action == "snapshot":
+        path,body = "developer/snapshot",{}
+    elif args.action == "export":
+        path = "diagnostics"
+    elif args.action == "logout":
+        body = {}
+    result = request(session,path,body)
+    if args.action == "logout":
+        config.unlink()
+    print(json.dumps(result,indent=2))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError,ValueError,http.client.HTTPException,KeyError) as exc:
+        sys.exit("upsctl: "+str(exc))

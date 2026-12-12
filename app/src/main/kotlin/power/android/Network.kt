@@ -1,0 +1,53 @@
+package power.android
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import power.fingerprint
+import java.net.Inet4Address
+import java.net.Socket
+import java.security.*
+import java.security.cert.X509Certificate
+import java.util.Date
+import javax.net.ssl.*
+import javax.security.auth.x500.X500Principal
+
+fun Context.wifiAddress(): Inet4Address? {
+    val cm = getSystemService(ConnectivityManager::class.java)
+    val network = cm.activeNetwork ?: return null
+    if (cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)!=true) return null
+    return cm.getLinkProperties(network)?.linkAddresses?.map { it.address }
+        ?.filterIsInstance<Inet4Address>()?.firstOrNull { it.isSiteLocalAddress }
+}
+
+object Tls {
+    private const val alias = "power-monitor-tls-v1"
+    @Synchronized fun identity(): Pair<SSLContext,String> {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (!store.containsAlias(alias)) {
+            val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
+                .setKeySize(2048)
+                .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1,KeyProperties.SIGNATURE_PADDING_RSA_PSS)
+                .setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512)
+                .setCertificateSubject(X500Principal("CN=Power Monitor"))
+                .setCertificateNotAfter(Date(System.currentTimeMillis()+10L*365*86400000))
+                .build()
+            KeyPairGenerator.getInstance("RSA","AndroidKeyStore").apply { initialize(spec); generateKeyPair() }
+        }
+        val key = store.getKey(alias,null) as PrivateKey
+        val cert = store.getCertificate(alias) as X509Certificate
+        val km = object : X509ExtendedKeyManager() {
+            override fun chooseServerAlias(type: String,issuers: Array<out Principal>?,socket: Socket?) =
+                if (type=="RSA") alias else null
+            override fun getServerAliases(type: String,issuers: Array<out Principal>?) =
+                if(type=="RSA") arrayOf(alias) else null
+            override fun getPrivateKey(name: String?) = key.takeIf { name==alias }
+            override fun getCertificateChain(name: String?) = arrayOf(cert).takeIf { name==alias }
+            override fun getClientAliases(type: String?,issuers: Array<out Principal>?): Array<String>? = null
+            override fun chooseClientAlias(types: Array<out String>?,issuers: Array<out Principal>?,socket: Socket?): String? = null
+        }
+        return SSLContext.getInstance("TLS").apply { init(arrayOf(km),null,SecureRandom()) } to fingerprint(cert)
+    }
+}

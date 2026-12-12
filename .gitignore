@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+**/build/
+.idea/
+local.properties
+node_modules/
+web/dist/
+playwright-report/
+test-results/
+*.apk
+*.jks
+*.keystore
+*.pem
+*.p12
+.env
+__pycache__/

@@ -1,0 +1,82 @@
+name: Power Monitor
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: power-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+      - run: make setup
+      - name: Build, test and lint
+        run: |
+          ./gradlew :app:assembleDebug :core:test :app:testDebugUnitTest :app:lintDebug
+          npm test --prefix web
+      - name: Verify APK
+        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: power-monitor-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Browser tests
+        run: |
+          cd web
+          npx playwright install --with-deps chromium firefox
+          cd ..
+          make e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/
+            core/build/reports/
+            build/*.png
+      - name: Sign release on trusted manual builds
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          KEY: ${{ secrets.PM_KEYSTORE_BASE64 }}
+          PM_KEY_ALIAS: ${{ secrets.PM_KEY_ALIAS }}
+          PM_STORE_PASSWORD: ${{ secrets.PM_STORE_PASSWORD }}
+          PM_KEY_PASSWORD: ${{ secrets.PM_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEY" ]; then echo "Release signing is not configured"; exit 0; fi
+          export PM_KEYSTORE="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$PM_KEYSTORE"' EXIT
+          umask 077
+          printf %s "$KEY" | base64 --decode > "$PM_KEYSTORE"
+          unset KEY
+          make release
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: power-monitor-release
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: ignore
