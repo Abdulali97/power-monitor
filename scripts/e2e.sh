@@ -5,6 +5,7 @@ mkdir -p build
 umask 077
 npm run build --prefix web
 ./gradlew :core:simClasspath --console=plain
+: > build/simulation.log
 PM_DEV=1 java -cp "$(cat build/sim-classpath.txt)" power.SimulateKt > build/simulation.log 2>&1 &
 runner=$!
 trap 'kill "$runner" 2>/dev/null || true' EXIT

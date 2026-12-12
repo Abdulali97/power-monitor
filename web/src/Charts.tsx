@@ -26,7 +26,8 @@ export function Chart({rows,fields,mini=false,light=false}:{rows:Point[];fields:
   },[])
   useEffect(()=>{
     const fg=light?'#5b6978':'#92a0b1'
-    const gap=Math.max(35000,((rows.at(-1)?.ts??0)-(rows[0]?.ts??0))/50)
+    const span=(rows.at(-1)?.ts??0)-(rows[0]?.ts??0)
+    const gap=Math.max(35000,span/50)
     const series=fields.map(field=>{
       const [name,unit,color]=metrics[field]
       const data: Array<[number,number|null]>=[]
@@ -45,7 +46,7 @@ export function Chart({rows,fields,mini=false,light=false}:{rows:Point[];fields:
       tooltip:{show:!mini,trigger:'axis',confine:true,backgroundColor:light?'#fff':'#192229',borderColor:fg,textStyle:{color:fg}},
       xAxis:{type:'time',show:!mini,splitNumber:window.innerWidth<600?3:6,
         axisTick:{show:false},axisLine:{show:false},axisLabel:{color:fg,margin:14,hideOverlap:true,fontSize:11,
-          formatter:(v:number)=>(rows.at(-1)?.ts??0)-(rows[0]?.ts??0)>86400000?new Date(v).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):time(v).slice(0,5)}},
+          formatter:(v:number)=>span>86400000?new Date(v).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):time(v).slice(0,span<360000?8:5)}},
       yAxis:{type:'value',show:!mini,scale:true,splitNumber:4,minInterval:.1,
         splitLine:{lineStyle:{color:light?'#e4e9ee':'#29323b',type:'dashed'}},
         axisLabel:{color:fg,margin:12,fontSize:11,formatter:'{value} '+metrics[fields[0]][1]}},

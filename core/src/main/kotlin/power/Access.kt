@@ -16,7 +16,10 @@ class Access(private val clock: () -> Long = ::ticks) {
     private var code = ""
     private var dev = ""
     private fun random(bytes: Int) = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(bytes).also(rng::nextBytes))
-    private fun pairingCode() = (1..12).map { "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[rng.nextInt(31)] }.joinToString("")
+    private fun pairingCode(): String {
+        val alphabet="23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+        return (1..12).map { alphabet[rng.nextInt(alphabet.length)] }.joinToString("")
+    }
     @Synchronized fun pairCode(): String {
         if (clock() >= monitorDeadline || code.isEmpty()) {
             code = pairingCode()

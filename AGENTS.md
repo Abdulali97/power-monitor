@@ -1,0 +1,8 @@
+# Power Monitor contributor notes
+
+* Keep two Gradle modules. Android lifecycle, USB, storage and UI live in `app`. The shared worker, protocol, sessions and HTTPS API live in `core`. The JVM simulator uses the same worker and gateway with a SQLite adapter in the test source set.
+* Only `Monitor.run` owns the transport. Never open USB from UI, HTTP handlers or another scheduler. Queue diagnostics behind due polls. Treat every disconnect, invalid frame and timeout as a reason to close and re-identify.
+* The only wire commands are the compiled `Command` enum. Require review and new capture tests for any change. Never derive the allowlist from fixtures. No control, calibration writes, tests, arbitrary raw commands, scanning, shell or executable uploads. Keep QFS out until validated with a genuine fault.
+* The 0665:5161 VID/PID is shared. Verify interface 0, interrupt IN 0x81, PI01 and the WPHVT1K0L profile. Preserve missing fields as null. Keep 920 VA legacy and 1000 VA rated separate. Output VA is voltage × current. Rated PF cannot provide live watts. Treat QBV runtime, percentage and group count as unreliable.
+* Require authenticated TLS with explicit local sharing. Keep secrets off disk except the Keystore identity and the Ubuntu client’s private session file. Never commit keys, codes, customer databases or test logs. Developer access is local opt-in, expires and is independently scoped.
+* Run `make setup`, `make build test lint`, then `make e2e` with port 9443 free. Update the OpenAPI spec and tests with route changes. Commit Room schema exports with tested migrations. Document physical checks separately from simulation.

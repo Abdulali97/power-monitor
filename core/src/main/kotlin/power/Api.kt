@@ -53,6 +53,13 @@ class Api(val monitor: Monitor, val access: Access, val console: Console) {
                 if (!path.startsWith("developer/")) return failure(405,"Read-only")
                 if (!limit.permit("dev",24)) return failure(429,"Diagnostic limit reached")
                 val obj = wire.parseToJsonElement(r.body).jsonObject
+                require(when(path) {
+                    "developer/query" -> obj.keys.all { it=="command" || it=="repeat" }
+                    "developer/execute" -> (("commands" in obj) xor ("command" in obj)) &&
+                        obj.keys.all { it in setOf("commands","command","repeat") }
+                    "developer/snapshot" -> obj.isEmpty()
+                    else -> true
+                })
                 val count = obj["repeat"]?.jsonPrimitive?.int ?: 1
                 val lines = when(path) {
                     "developer/query" -> listOf("ups.query "+obj.getValue("command").jsonPrimitive.content)
@@ -117,6 +124,7 @@ class Api(val monitor: Monitor, val access: Access, val console: Console) {
         } catch (_: TimeoutCancellationException) { return failure(504,"Operation timed out") }
         catch (e: CancellationException) { throw e }
         catch (_: IllegalArgumentException) { return failure(400,"Invalid request") }
+        catch (_: IllegalStateException) { return failure(400,"Invalid data shape") }
         catch (_: NoSuchElementException) { return failure(400,"Missing argument") }
         catch (_: Exception) { return failure(503,"Temporarily unavailable") }
     }

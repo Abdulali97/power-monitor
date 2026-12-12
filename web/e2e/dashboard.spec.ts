@@ -33,7 +33,7 @@ test('paired dashboard streams on desktop and mobile, with scoped diagnostics', 
     await expect.poll(width).toBeTruthy()
   }
   await open('History')
-  await expect(page.getByText('Samples',{exact:false}).first()).toBeVisible()
+  await expect(page.locator('.stats')).toContainText('Samples')
   await page.getByLabel('Measurement').selectOption('bankV')
   await open('Battery')
   await expect(page.getByText('Physical configuration')).toBeVisible()

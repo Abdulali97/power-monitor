@@ -1,6 +1,8 @@
 package power.android
 
 import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Bitmap
@@ -79,7 +81,14 @@ import power.*
         }
     }
     Panel("Local dashboard") {
-        Toggle(app,"server","Share over private Wi-Fi") { if(!it) app.access.revoke() }
+        Toggle(app,"server","Enable HTTPS gateway") { if(!it) app.access.revoke() }
+        var local by remember { mutableStateOf(app.prefs.getBoolean("loopback",false)) }
+        Choices(listOf("Private Wi-Fi","ADB only"),if(local) "ADB only" else "Private Wi-Fi") {
+            local=it=="ADB only"
+            app.access.revoke()
+            app.prefs.edit { putBoolean("loopback",local) }
+        }
+        if(local) Note("Loopback only. Use adb forward from a paired computer.")
         var value by remember { mutableStateOf(app.prefs.getInt("port",9443).toString()) }
         Row(verticalAlignment=Alignment.CenterVertically) {
             OutlinedTextField(value,{value=it.filter(Char::isDigit).take(5)},label={Text("HTTPS port")},
@@ -171,6 +180,18 @@ import power.*
     val network by app.network.collectAsStateWithLifecycle()
     val console=remember(m) { m?.let(app::console) }
     var enabled by remember(tick) { mutableStateOf(app.access.developer()) }
+    var authMessage by remember { mutableStateOf("") }
+    val unlock=rememberLauncherForActivityResult(StartActivityForResult()) { result ->
+        if (result.resultCode==Activity.RESULT_OK && m!=null && app.monitor.value===m) {
+            app.access.enableDeveloper()
+            enabled=true
+            authMessage=""
+            scope.launch(Dispatchers.IO) { m.log("audit","Developer enabled locally") }
+        } else {
+            authMessage="Device confirmation cancelled"
+            scope.launch(Dispatchers.IO) { m?.log("audit","Developer confirmation cancelled") }
+        }
+    }
     var line by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -191,11 +212,19 @@ import power.*
     Panel("Read-only diagnostics") {
         Note("Separate access for 15 minutes. Every operation is logged. No UPS controls or shell.")
         Button({
-            if(enabled) app.access.disableDeveloper() else app.access.enableDeveloper()
-            enabled=app.access.developer()
-            val message=if(enabled) "Developer enabled locally" else "Developer revoked locally"
-            scope.launch(Dispatchers.IO) { m.log("audit",message) }
+            if(enabled) {
+                app.access.disableDeveloper()
+                enabled=false
+                scope.launch(Dispatchers.IO) { m.log("audit","Developer revoked locally") }
+            } else {
+                @Suppress("DEPRECATION")
+                val confirm=app.getSystemService(KeyguardManager::class.java)
+                    .createConfirmDeviceCredentialIntent("Power Monitor","Allow read-only diagnostics for 15 minutes")
+                if(confirm!=null) unlock.launch(confirm)
+                else authMessage="Set an Android screen lock to authenticate developer access."
+            }
         }) { Text(if(enabled) "Revoke developer access" else "Enable for 15 minutes") }
+        if(authMessage.isNotEmpty()) Note(authMessage)
         if(enabled) {
             Detail("Time left","${app.access.remaining()/1000} s")
             if(network.url.isNotEmpty()) {
@@ -205,7 +234,8 @@ import power.*
             Note(m.snapshot().health.descriptor)
         }
     }
-    if(!enabled) { results.clear(); return }
+    LaunchedEffect(enabled) { if(!enabled) results.clear() }
+    if(!enabled) return
     Panel("Console") {
         OutlinedTextField(line,{ line=it.take(140) },label={Text("Command")},singleLine=true,modifier=Modifier.fillMaxWidth())
         val suggestions = (results.map { it.command }+Console.commands).distinct().filter { it.contains(line,true) }

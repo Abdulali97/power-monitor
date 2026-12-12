@@ -8,18 +8,22 @@ import android.security.keystore.KeyProperties
 import power.fingerprint
 import java.net.Inet4Address
 import java.net.Socket
+import javax.net.ssl.SSLEngine
 import java.security.*
 import java.security.cert.X509Certificate
 import java.util.Date
 import javax.net.ssl.*
 import javax.security.auth.x500.X500Principal
 
+@Suppress("DEPRECATION") // Also allow a private Wi-Fi network without internet validation.
 fun Context.wifiAddress(): Inet4Address? {
     val cm = getSystemService(ConnectivityManager::class.java)
-    val network = cm.activeNetwork ?: return null
-    if (cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)!=true) return null
-    return cm.getLinkProperties(network)?.linkAddresses?.map { it.address }
-        ?.filterIsInstance<Inet4Address>()?.firstOrNull { it.isSiteLocalAddress }
+    return (listOfNotNull(cm.activeNetwork) + cm.allNetworks).distinct().firstNotNullOfOrNull { network ->
+        val caps = cm.getNetworkCapabilities(network)
+        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)!=true || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) null
+        else cm.getLinkProperties(network)?.linkAddresses?.map { it.address }
+            ?.filterIsInstance<Inet4Address>()?.firstOrNull { it.isSiteLocalAddress }
+    }
 }
 
 object Tls {
@@ -40,6 +44,8 @@ object Tls {
         val cert = store.getCertificate(alias) as X509Certificate
         val km = object : X509ExtendedKeyManager() {
             override fun chooseServerAlias(type: String,issuers: Array<out Principal>?,socket: Socket?) =
+                if (type=="RSA") alias else null
+            override fun chooseEngineServerAlias(type: String,issuers: Array<out Principal>?,engine: SSLEngine?) =
                 if (type=="RSA") alias else null
             override fun getServerAliases(type: String,issuers: Array<out Principal>?) =
                 if(type=="RSA") arrayOf(alias) else null

@@ -94,7 +94,7 @@ class Gateway(
         if(r.route.startsWith("/api/")) return runBlocking { api.handle(r) }
         if(r.method!="GET") return api.failure(405,"Read only")
         val name = if(r.route=="/") "index.html" else r.route.drop(1)
-        if (name !in setOf("index.html","icon.svg","openapi.json") &&
+        if (name !in setOf("index.html","icon.svg","openapi.json","notices.txt") &&
             !name.matches(Regex("""assets/[A-Za-z0-9_-]+\.(css|js|woff2|svg)"""))) return api.failure(404,"Missing asset")
         val type = when(name.substringAfterLast('.')) {
             "js" -> "text/javascript"
@@ -102,6 +102,7 @@ class Gateway(
             "svg" -> "image/svg+xml"
             "woff2" -> "font/woff2"
             "json" -> "application/json"
+            "txt" -> "text/plain; charset=utf-8"
             else -> "text/html; charset=utf-8"
         }
         return asset(name)?.let { Reply(200,it,type) } ?: api.failure(404,"Missing asset")

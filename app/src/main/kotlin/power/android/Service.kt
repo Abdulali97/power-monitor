@@ -173,7 +173,11 @@ class MonitorService : Service() {
         try {
             while(currentCoroutineContext().isActive) {
                 val enabled = app.prefs.getBoolean("server",false)
-                val address = if(enabled) wifiAddress() else null
+                val address = when {
+                    !enabled -> null
+                    app.prefs.getBoolean("loopback",false) -> java.net.InetAddress.getByName("127.0.0.1")
+                    else -> wifiAddress()
+                }
                 val port = app.prefs.getInt("port",9443)
                 if(server!=null && (address==null || server.host!="${address.hostAddress}:$port" || !server.running)) {
                     server.close(); server=null; app.access.revoke()
@@ -187,7 +191,7 @@ class MonitorService : Service() {
                         }
                         server=g
                         g.start()
-                        app.network.value=NetworkState("Online",g.url,sha)
+                        app.network.value=NetworkState(if(address.isLoopbackAddress) "ADB only" else "Online",g.url,sha)
                     } catch (_: java.net.BindException) { app.network.value=NetworkState("Port in use. Choose another port.") }
                     catch (_: Exception) { app.network.value=NetworkState("Could not start HTTPS. Check Wi-Fi and Keystore.") }
                 }

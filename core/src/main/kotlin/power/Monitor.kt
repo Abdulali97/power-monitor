@@ -55,7 +55,7 @@ class Monitor(
         val late = s.readings.filter { (key,r) ->
             key in Intervals.defaults && (time-r.ts !in 0..maxOf(8000L,3*intervals.period(key,s.health.latencyMs)))
         }.keys.toList()
-        val stale = !s.health.connected || s.power == null ||
+        val stale = s.stale || !s.health.connected || s.power == null ||
             time-s.power.ts !in 0..maxOf(8000L,3*intervals.period(Command.QGS,s.health.latencyMs))
         return s.copy(stale=stale,staleCommands=if(!s.health.connected) s.readings.keys.toList() else late)
     }
@@ -69,7 +69,7 @@ class Monitor(
             latencyMs=(old.health.latencyMs*3 + elapsed)/4)
         val (mode,alarms) = if (point == null) "Waiting" to emptyList() else
             analyze(point,readings,snapshot().staleCommands - r.command)
-        flow.value = old.copy(timestamp=r.ts,health=health,power=point,mode=mode,readings=readings,alarms=alarms)
+        flow.value = old.copy(timestamp=r.ts,health=health,stale=old.stale && !updatePoint,power=point,mode=mode,readings=readings,alarms=alarms)
         if (point != null && updatePoint) {
             safeWrite {
                 history.record(point)
@@ -111,7 +111,7 @@ class Monitor(
 
     private fun offline(message: String) {
         val old = flow.value
-        flow.value = old.copy(health=old.health.copy(connected=false, message=message,
+        flow.value = old.copy(stale=true,health=old.health.copy(connected=false, message=message,
             lastError=message, failures=old.health.failures+1, descriptor=transport.description))
         if (old.health.message != message) log("disconnect",message)
         runCatching { transport.close() }
@@ -140,7 +140,7 @@ class Monitor(
                 try {
                     if (reconnect.getAndSet(false)) {
                         transport.close()
-                        flow.update { it.copy(health=it.health.copy(connected=false,message="Reconnecting")) }
+                        flow.update { it.copy(stale=true,health=it.health.copy(connected=false,message="Reconnecting")) }
                     }
                     if (!flow.value.health.connected) {
                         read(Command.QPI)

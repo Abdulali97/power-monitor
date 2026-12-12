@@ -149,6 +149,7 @@ function App(){
             <div className="row"><h2>Browser session</h2><ShieldCheck className="mint"/></div>
             <Detail items={{Connection:location.host,Source:s.source,Access:session.developer?'Developer':'Viewer',Expires:date(session.expires)}}/>
             <p>Change monitoring, Wi-Fi sharing and retention on the Android phone.</p>
+            <a href="/notices.txt" className="link" target="_blank" rel="noreferrer">Open-source licenses</a>
             <div className="flex gap-3 flex-wrap"><button className="outline" onClick={()=>toggle(!light)}>Use {light?'dark':'light'} theme</button>
             <button className="outline" onClick={logout}>Sign out</button></div>
           </section>}

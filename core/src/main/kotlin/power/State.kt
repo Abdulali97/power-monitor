@@ -41,7 +41,7 @@ class Intervals(val seconds: Map<Command,Int> = defaults) {
 
 fun analyze(point: Point, readings: Map<Command,Reading>, stale: List<Command>): Pair<String,List<String>> {
     val mode = readings[Command.QMOD]?.takeUnless { Command.QMOD in stale || it.ts < point.ts-15000 }?.s("mode")
-    val bits = readings[if(point.raw.count { it==' ' } >= 10) Command.QGS else Command.Q1]?.s("bits")
+    val bits = readings[if(!point.quality.startsWith("Q1")) Command.QGS else Command.Q1]?.s("bits")
     val isQgs = bits?.length == 12
     val warnings = mutableListOf<String>()
     if (bits?.getOrNull(if(isQgs) 3 else 1)=='1') warnings += "Low battery"
