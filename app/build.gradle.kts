@@ -60,7 +60,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.7.1")
     implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core-ktx:1.6.1")
 }
 
