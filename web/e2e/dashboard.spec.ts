@@ -33,8 +33,17 @@ test('paired dashboard streams on desktop and mobile, with scoped diagnostics', 
     await expect.poll(width).toBeTruthy()
   }
   await open('History')
-  await expect(page.locator('.stats')).toContainText('Samples')
+  const samples=page.locator('.stats')
+  // Allow a full 14 s history refresh plus the API's 9 s request deadline.
+  await expect(samples).toContainText(/Samples\s*[1-9]\d*/,{timeout:25000})
+  // A missed request during a measurement change should recover on its own.
+  const bankStats=/\/api\/v1\/statistics\?.*metric=bankV/
+  await page.route(bankStats,route=>route.abort(),{times:1})
+  const recovered=page.waitForResponse(r=>bankStats.test(r.url()) && r.ok(),{timeout:13000})
   await page.getByLabel('Measurement').selectOption('bankV')
+  await recovered
+  await expect(samples).toContainText(/Samples\s*[1-9]\d*/,{timeout:10000})
+  await expect(page.getByText('History unavailable · retrying')).toHaveCount(0)
   await open('Battery')
   await expect(page.getByText('Physical configuration')).toBeVisible()
   await open('Device')

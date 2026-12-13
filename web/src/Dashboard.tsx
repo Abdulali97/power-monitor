@@ -11,11 +11,28 @@ export function useLoad<T>(initial:T,load:()=>Promise<T>,deps:unknown[]){
   const [error,fail]=useState('')
   useEffect(()=>{
     let active=true
-    const refresh=()=>load().then(x=>{ if(active){ set(x);fail('') } }).catch(()=>{if(active)fail('History unavailable · retrying')})
+    let timer:number|undefined
+    let failures=0
+    // Retry a dropped request promptly. Persistent failures return to the
+    // normal cadence, with only one pending request for this query.
+    async function refresh(){
+      try {
+        const result=await load()
+        if(!active) return
+        set(result)
+        fail('')
+        failures=0
+      }catch{
+        if(!active) return
+        failures++
+        fail('History unavailable · retrying')
+      }
+      timer=window.setTimeout(refresh,failures===1?2000:14000)
+    }
     set(initial)
-    refresh()
-    const timer=setInterval(refresh,14000)
-    return ()=>{active=false;clearInterval(timer)}
+    fail('')
+    void refresh()
+    return ()=>{active=false;window.clearTimeout(timer)}
   },deps)
   return {data,error}
 }
