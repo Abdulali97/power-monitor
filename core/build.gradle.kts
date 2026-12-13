@@ -6,7 +6,7 @@ kotlin { jvmToolchain(17) }
 sourceSets.main { resources.srcDir("../fixtures") }
 dependencies {
     api(libs.coroutines.core)
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
 }

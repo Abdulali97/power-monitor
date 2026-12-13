@@ -1,10 +1,10 @@
 [versions]
 # These four Kotlin plugins must be loaded with the same compiler version.
-kotlin = "2.1.20"
-ksp = "2.1.20-1.0.32"
-agp = "8.9.2"
-coroutines = "1.10.2"
-room = "2.7.1"
+kotlin = "2.5.0"
+ksp = "2.3.15"
+agp = "9.5.3"
+coroutines = "1.11.0"
+room = "2.8.5"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
