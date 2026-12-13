@@ -1,0 +1,673 @@
+{
+  "schema_version": "1.0",
+  "started_at": "2026-12-12T13:49:40.360568+00:00",
+  "device": "/dev/bus/usb/002/003",
+  "expected_usb_id": "0665:5161",
+  "expected_protocol": "PI01",
+  "read_only": true,
+  "completed": true,
+  "commands": {
+    "QPI": {
+      "description": "Protocol identification",
+      "timestamp": "2026-12-12T13:49:40.456643+00:00",
+      "status": "candidate_reply",
+      "raw": "(PI01",
+      "exit_code": 0,
+      "stdout": "QPI\t(PI01",
+      "diagnostics": "",
+      "duration_seconds": 1.781
+    },
+    "Q1": {
+      "description": "Legacy telemetry",
+      "timestamp": "2026-12-12T13:49:43.292284+00:00",
+      "status": "candidate_reply",
+      "raw": "(000.0 156.4 229.9 018 00.0 2.15 21.2 10000001",
+      "exit_code": 0,
+      "stdout": "Q1\t(000.0 156.4 229.9 018 00.0 2.15 21.2 10000001",
+      "diagnostics": "",
+      "duration_seconds": 1.469
+    },
+    "I": {
+      "description": "Legacy identification",
+      "timestamp": "2026-12-12T13:49:45.796219+00:00",
+      "status": "candidate_reply",
+      "raw": "#                WPHVT1K0L  00678.14  ",
+      "exit_code": 0,
+      "stdout": "I\t#                WPHVT1K0L  00678.14",
+      "diagnostics": "",
+      "duration_seconds": 1.427
+    },
+    "F": {
+      "description": "Legacy ratings",
+      "timestamp": "2026-12-12T13:49:48.253135+00:00",
+      "status": "candidate_reply",
+      "raw": "#230.0 004 024.0 50.0",
+      "exit_code": 0,
+      "stdout": "F\t#230.0 004 024.0 50.0",
+      "diagnostics": "",
+      "duration_seconds": 1.315
+    },
+    "QGS": {
+      "description": "Extended electrical telemetry",
+      "timestamp": "2026-12-12T13:49:50.589366+00:00",
+      "status": "candidate_reply",
+      "raw": "(000.0 00.0 229.9 50.0 000.7 018 371.2 374.4 025.2 ---.- 021.2 101000000001",
+      "exit_code": 0,
+      "stdout": "QGS\t(000.0 00.0 229.9 50.0 000.7 018 371.2 374.4 025.2 ---.- 021.2 101000000001",
+      "diagnostics": "",
+      "duration_seconds": 1.6
+    },
+    "QBV": {
+      "description": "Battery information and runtime",
+      "timestamp": "2026-12-12T13:49:53.214668+00:00",
+      "status": "candidate_reply",
+      "raw": "(025.0 02 05 081 980",
+      "exit_code": 0,
+      "stdout": "QBV\t(025.0 02 05 081 980",
+      "diagnostics": "",
+      "duration_seconds": 1.359
+    },
+    "QMD": {
+      "description": "Model and rated capacity",
+      "timestamp": "2026-12-12T13:49:55.601261+00:00",
+      "status": "candidate_reply",
+      "raw": "(######WPHVT1K0L ###1000 80 1/1 230 230 02 12.0",
+      "exit_code": 0,
+      "stdout": "QMD\t(######WPHVT1K0L ###1000 80 1/1 230 230 02 12.0",
+      "diagnostics": "",
+      "duration_seconds": 1.512
+    },
+    "QRI": {
+      "description": "Electrical ratings",
+      "timestamp": "2026-12-12T13:49:58.137167+00:00",
+      "status": "candidate_reply",
+      "raw": "(230.0 004 024.0 50.0",
+      "exit_code": 0,
+      "stdout": "QRI\t(230.0 004 024.0 50.0",
+      "diagnostics": "",
+      "duration_seconds": 1.375
+    },
+    "QMOD": {
+      "description": "Operating mode",
+      "timestamp": "2026-12-12T13:50:00.535682+00:00",
+      "status": "candidate_reply",
+      "raw": "(B",
+      "exit_code": 0,
+      "stdout": "QMOD\t(B",
+      "diagnostics": "",
+      "duration_seconds": 1.24
+    },
+    "QWS": {
+      "description": "Warning bitmap",
+      "timestamp": "2026-12-12T13:50:02.809883+00:00",
+      "status": "candidate_reply",
+      "raw": "(0000000000000000000000000000000000000000000000000000000000000000",
+      "exit_code": 0,
+      "stdout": "QWS\t(0000000000000000000000000000000000000000000000000000000000000000",
+      "diagnostics": "",
+      "duration_seconds": 1.5
+    },
+    "QFLAG": {
+      "description": "Configuration flags",
+      "timestamp": "2026-12-12T13:50:05.335980+00:00",
+      "status": "candidate_reply",
+      "raw": "(EpbrshczDoavegfm",
+      "exit_code": 0,
+      "stdout": "QFLAG\t(EpbrshczDoavegfm",
+      "diagnostics": "",
+      "duration_seconds": 1.329
+    },
+    "QLDL": {
+      "description": "Load extremes",
+      "timestamp": "2026-12-12T13:50:07.685942+00:00",
+      "status": "candidate_reply",
+      "raw": "(000 000",
+      "exit_code": 0,
+      "stdout": "QLDL\t(000 000",
+      "diagnostics": "",
+      "duration_seconds": 1.254
+    },
+    "QID": {
+      "description": "Serial number",
+      "timestamp": "2026-12-12T13:50:09.974357+00:00",
+      "status": "candidate_reply",
+      "raw": "(0000000000000000000",
+      "exit_code": 0,
+      "stdout": "QID\t(0000000000000000000",
+      "diagnostics": "",
+      "duration_seconds": 1.283
+    },
+    "QVFW": {
+      "description": "Main firmware version",
+      "timestamp": "2026-12-12T13:50:12.278566+00:00",
+      "status": "candidate_reply",
+      "raw": "(VERFW:00678.14",
+      "exit_code": 0,
+      "stdout": "QVFW\t(VERFW:00678.14",
+      "diagnostics": "",
+      "duration_seconds": 1.24
+    },
+    "QMF": {
+      "description": "Manufacturer",
+      "timestamp": "2026-12-12T13:50:14.543040+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QMF\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.181
+    },
+    "QBYV": {
+      "description": "Bypass voltage limits",
+      "timestamp": "2026-12-12T13:50:16.754224+00:00",
+      "status": "candidate_reply",
+      "raw": "(264 170",
+      "exit_code": 0,
+      "stdout": "QBYV\t(264 170",
+      "diagnostics": "",
+      "duration_seconds": 1.22
+    },
+    "QBYF": {
+      "description": "Bypass frequency limits",
+      "timestamp": "2026-12-12T13:50:18.998065+00:00",
+      "status": "candidate_reply",
+      "raw": "(53.0 47.0",
+      "exit_code": 0,
+      "stdout": "QBYF\t(53.0 47.0",
+      "diagnostics": "",
+      "duration_seconds": 1.229
+    },
+    "QHE": {
+      "description": "ECO voltage limits",
+      "timestamp": "2026-12-12T13:50:21.247370+00:00",
+      "status": "candidate_reply",
+      "raw": "(242 218",
+      "exit_code": 0,
+      "stdout": "QHE\t(242 218",
+      "diagnostics": "",
+      "duration_seconds": 1.145
+    },
+    "QFRE": {
+      "description": "ECO frequency limits",
+      "timestamp": "2026-12-12T13:50:23.423632+00:00",
+      "status": "candidate_reply",
+      "raw": "(53.0 47.0",
+      "exit_code": 0,
+      "stdout": "QFRE\t(53.0 47.0",
+      "diagnostics": "",
+      "duration_seconds": 1.249
+    },
+    "RE0": {
+      "description": "Low battery voltage threshold",
+      "timestamp": "2026-12-12T13:50:25.696512+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "RE0\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.23
+    },
+    "QS": {
+      "description": "Alternative legacy telemetry",
+      "timestamp": "2026-12-12T13:50:27.946087+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QS\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.176
+    },
+    "QTPR": {
+      "description": "Internal temperature sensors",
+      "timestamp": "2026-12-12T13:50:30.152776+00:00",
+      "status": "candidate_reply",
+      "raw": "(021.2 027.6 020.5 ---.-",
+      "exit_code": 0,
+      "stdout": "QTPR\t(021.2 027.6 020.5 ---.-",
+      "diagnostics": "",
+      "duration_seconds": 1.319
+    },
+    "QV": {
+      "description": "Configured output voltage",
+      "timestamp": "2026-12-12T13:50:32.494152+00:00",
+      "status": "candidate_reply",
+      "raw": "(230",
+      "exit_code": 0,
+      "stdout": "QV\t(230",
+      "diagnostics": "",
+      "duration_seconds": 1.188
+    },
+    "QBCO": {
+      "description": "Battery cutoff and low voltage",
+      "timestamp": "2026-12-12T13:50:34.702236+00:00",
+      "status": "candidate_reply",
+      "raw": "(1.60 10.50 10.90",
+      "exit_code": 0,
+      "stdout": "QBCO\t(1.60 10.50 10.90",
+      "diagnostics": "",
+      "duration_seconds": 1.289
+    },
+    "QEPO": {
+      "description": "Emergency power-off configuration",
+      "timestamp": "2026-12-12T13:50:37.019476+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QEPO\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.209
+    },
+    "QPD": {
+      "description": "Input/output phase angle",
+      "timestamp": "2026-12-12T13:50:39.249839+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QPD\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.211
+    },
+    "QPAR": {
+      "description": "Parallel UPS system identification",
+      "timestamp": "2026-12-12T13:50:41.486195+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QPAR\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.179
+    },
+    "QSK1": {
+      "description": "Outlet 1 status",
+      "timestamp": "2026-12-12T13:50:43.695547+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSK1\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.208
+    },
+    "QSKT1": {
+      "description": "Outlet 1 delay",
+      "timestamp": "2026-12-12T13:50:45.924906+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSKT1\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.217
+    },
+    "QSK2": {
+      "description": "Outlet 2 status",
+      "timestamp": "2026-12-12T13:50:48.161413+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSK2\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.224
+    },
+    "QSKT2": {
+      "description": "Outlet 2 delay",
+      "timestamp": "2026-12-12T13:50:50.416427+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSKT2\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.218
+    },
+    "QSK3": {
+      "description": "Outlet 3 status",
+      "timestamp": "2026-12-12T13:50:52.657104+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSK3\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.197
+    },
+    "QSKT3": {
+      "description": "Outlet 3 delay",
+      "timestamp": "2026-12-12T13:50:54.878421+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSKT3\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.21
+    },
+    "QSK4": {
+      "description": "Outlet 4 status",
+      "timestamp": "2026-12-12T13:50:57.120008+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSK4\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.217
+    },
+    "QSKT4": {
+      "description": "Outlet 4 delay",
+      "timestamp": "2026-12-12T13:50:59.362329+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QSKT4\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.202
+    },
+    "QEBP": {
+      "description": "External battery packs",
+      "timestamp": "2026-12-12T13:51:01.585322+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QEBP\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.232
+    },
+    "QVB": {
+      "description": "Battery voltage calibration",
+      "timestamp": "2026-12-12T13:51:03.847474+00:00",
+      "status": "candidate_reply",
+      "raw": "(VBS+08",
+      "exit_code": 0,
+      "stdout": "QVB\t(VBS+08",
+      "diagnostics": "",
+      "duration_seconds": 1.122
+    },
+    "QCHGV": {
+      "description": "Charger voltage setting",
+      "timestamp": "2026-12-12T13:51:05.979211+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QCHGV\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.318
+    },
+    "QCHGCUR": {
+      "description": "Charger current setting",
+      "timestamp": "2026-12-12T13:51:08.316898+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QCHGCUR\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.164
+    },
+    "QVOP": {
+      "description": "Output voltage calibration",
+      "timestamp": "2026-12-12T13:51:10.495024+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QVOP\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.08
+    },
+    "QVC": {
+      "description": "Output voltage fine adjustment",
+      "timestamp": "2026-12-12T13:51:12.592449+00:00",
+      "status": "candidate_reply",
+      "raw": "(V-08",
+      "exit_code": 0,
+      "stdout": "QVC\t(V-08",
+      "diagnostics": "",
+      "duration_seconds": 1.38
+    },
+    "QHEF": {
+      "description": "Alternative ECO frequency range",
+      "timestamp": "2026-12-12T13:51:15.009533+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QHEF\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.697
+    },
+    "QVFW2": {
+      "description": "Secondary firmware version",
+      "timestamp": "2026-12-12T13:51:17.735588+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QVFW2\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.113
+    },
+    "QBUS": {
+      "description": "Nominal DC bus voltage",
+      "timestamp": "2026-12-12T13:51:19.858585+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QBUS\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.218
+    },
+    "QBUSP": {
+      "description": "Positive DC bus calibration",
+      "timestamp": "2026-12-12T13:51:22.103396+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QBUSP\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.133
+    },
+    "QBUSN": {
+      "description": "Negative DC bus calibration",
+      "timestamp": "2026-12-12T13:51:24.249698+00:00",
+      "status": "usb_timeout",
+      "raw": null,
+      "exit_code": 1,
+      "stdout": "",
+      "diagnostics": "QBUSN: send: LIBUSB_ERROR_TIMEOUT (-7)",
+      "duration_seconds": 3.928
+    },
+    "Q5": {
+      "description": "Firmware creation date",
+      "timestamp": "2026-12-12T13:51:33.456447+00:00",
+      "status": "candidate_reply",
+      "raw": "(20191128",
+      "exit_code": 0,
+      "stdout": "Q5\t(20191128",
+      "diagnostics": "",
+      "duration_seconds": 1.24
+    },
+    "QBDR": {
+      "description": "Serial communication baud rate",
+      "timestamp": "2026-12-12T13:51:35.724950+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QBDR\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.268
+    },
+    "QNL": {
+      "description": "Neutral loss configuration",
+      "timestamp": "2026-12-12T13:51:38.020278+00:00",
+      "status": "rejected",
+      "raw": "(NAK",
+      "exit_code": 0,
+      "stdout": "QNL\t(NAK",
+      "diagnostics": "",
+      "duration_seconds": 1.214
+    },
+    "QFS": {
+      "status": "skipped",
+      "reason": "No active fault reported"
+    }
+  },
+  "final_snapshot": {
+    "QPI": {
+      "description": "Protocol identification",
+      "timestamp": "2026-12-12T13:51:41.808878+00:00",
+      "status": "candidate_reply",
+      "raw": "(PI01",
+      "exit_code": 0,
+      "stdout": "QPI\t(PI01",
+      "diagnostics": "",
+      "duration_seconds": 1.179
+    },
+    "QGS": {
+      "description": "Extended electrical telemetry",
+      "timestamp": "2026-12-12T13:51:44.015749+00:00",
+      "status": "candidate_reply",
+      "raw": "(221.4 50.3 229.7 50.2 000.7 017 378.3 382.0 027.4 ---.- 021.2 100000000001",
+      "exit_code": 0,
+      "stdout": "QGS\t(221.4 50.3 229.7 50.2 000.7 017 378.3 382.0 027.4 ---.- 021.2 100000000001",
+      "diagnostics": "",
+      "duration_seconds": 1.534
+    },
+    "QBV": {
+      "description": "Battery information and runtime",
+      "timestamp": "2026-12-12T13:51:46.572360+00:00",
+      "status": "candidate_reply",
+      "raw": "(027.4 02 05 026 323",
+      "exit_code": 0,
+      "stdout": "QBV\t(027.4 02 05 026 323",
+      "diagnostics": "",
+      "duration_seconds": 1.253
+    },
+    "Q1": {
+      "description": "Legacy telemetry",
+      "timestamp": "2026-12-12T13:51:48.907060+00:00",
+      "status": "candidate_reply",
+      "raw": "(221.8 222.0 230.1 018 50.3 2.27 21.2 00000001",
+      "exit_code": 0,
+      "stdout": "Q1\t(221.8 222.0 230.1 018 50.3 2.27 21.2 00000001",
+      "diagnostics": "",
+      "duration_seconds": 1.449
+    },
+    "QMOD": {
+      "description": "Operating mode",
+      "timestamp": "2026-12-12T13:51:51.381834+00:00",
+      "status": "candidate_reply",
+      "raw": "(L",
+      "exit_code": 0,
+      "stdout": "QMOD\t(L",
+      "diagnostics": "",
+      "duration_seconds": 1.057
+    },
+    "QWS": {
+      "description": "Warning bitmap",
+      "timestamp": "2026-12-12T13:51:53.467171+00:00",
+      "status": "candidate_reply",
+      "raw": "(0000000000000000000000000000000000000000000000000000000000000000",
+      "exit_code": 0,
+      "stdout": "QWS\t(0000000000000000000000000000000000000000000000000000000000000000",
+      "diagnostics": "",
+      "duration_seconds": 1.381
+    },
+    "QFLAG": {
+      "description": "Configuration flags",
+      "timestamp": "2026-12-12T13:51:55.881769+00:00",
+      "status": "candidate_reply",
+      "raw": "(EpbrshczDoavegfm",
+      "exit_code": 0,
+      "stdout": "QFLAG\t(EpbrshczDoavegfm",
+      "diagnostics": "",
+      "duration_seconds": 1.302
+    }
+  },
+  "resynchronization": [
+    {
+      "description": "Protocol identification",
+      "timestamp": "2026-12-12T13:51:32.194634+00:00",
+      "status": "candidate_reply",
+      "raw": "(PI01",
+      "exit_code": 0,
+      "stdout": "QPI\t(PI01",
+      "diagnostics": "",
+      "duration_seconds": 1.229
+    }
+  ],
+  "notes": [
+    "Fixed documented query allowlist only.",
+    "No shutdown, battery test or setting commands.",
+    "Optional queries belong to related firmware.",
+    "Candidate replies require format validation.",
+    "A timeout does not prove lack of support.",
+    "Charger current setting is not measured current.",
+    "Load statistics may have firmware-specific behavior."
+  ],
+  "updated_at": "2026-12-12T13:51:58.217075+00:00",
+  "summary": {
+    "candidate_reply": 24,
+    "rejected": 24,
+    "usb_timeout": 1,
+    "skipped": 1
+  },
+  "fault_status_check": {
+    "description": "Extended electrical telemetry",
+    "timestamp": "2026-12-12T13:51:40.264198+00:00",
+    "status": "candidate_reply",
+    "raw": "(221.4 50.4 229.5 50.4 000.7 017 381.0 381.8 028.1 ---.- 021.2 100000000001",
+    "exit_code": 0,
+    "stdout": "QGS\t(221.4 50.4 229.5 50.4 000.7 017 381.0 381.8 028.1 ---.- 021.2 100000000001",
+    "diagnostics": "",
+    "duration_seconds": 1.517
+  },
+  "decoded_summary": {
+    "ratings": {
+      "model": "WPHVT1K0L",
+      "rated_va": 1000,
+      "rated_power_factor": 0.8,
+      "rated_watts_derived": 800.0,
+      "phases": "1/1",
+      "nominal_input_v": 230.0,
+      "nominal_output_v": 230.0,
+      "batteries_per_pack": 2,
+      "nominal_battery_unit_v": 12.0
+    },
+    "battery": {
+      "voltage_v": 25.0,
+      "batteries_per_pack": 2,
+      "parallel_packs_reported": 5,
+      "charge_percent_reported": 81,
+      "runtime_minutes_reported": 980,
+      "runtime_validated": false,
+      "physical_bank_nominal_wh": 432
+    },
+    "telemetry": {
+      "input_voltage_v": 0.0,
+      "input_frequency_hz": 0.0,
+      "output_voltage_v": 229.9,
+      "output_frequency_hz": 50.0,
+      "output_current_a": 0.7,
+      "load_percent": 18,
+      "dc_bus_positive_raw": "371.2",
+      "dc_bus_negative_raw": "374.4",
+      "battery_voltage_v": 25.2,
+      "additional_field_raw": "---.-",
+      "temperature_c": 21.2,
+      "status_bits": "101000000001",
+      "apparent_power_va_derived": 160.93
+    },
+    "configuration": {
+      "enabled_codes": [
+        "p",
+        "b",
+        "r",
+        "s",
+        "h",
+        "c",
+        "z"
+      ],
+      "disabled_codes": [
+        "o",
+        "a",
+        "v",
+        "e",
+        "g",
+        "f",
+        "m"
+      ]
+    }
+  },
+  "finished_at": "2026-12-12T13:51:58.217003+00:00"
+}

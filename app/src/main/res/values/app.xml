@@ -1,0 +1,9 @@
+<resources>
+    <color name="launcher_background">#67E6A4</color>
+    <string name="app_name">Voltstead</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101513</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

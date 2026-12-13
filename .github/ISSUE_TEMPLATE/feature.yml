@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement or a new way to run Voltstead.
+title: "[Idea] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Tell us about your setup and where you get stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What would a good result look like?
+      placeholder: I want my Raspberry Pi to keep recording while my Android phone is away.
+    validations:
+      required: true
+  - type: textarea
+    id: offer
+    attributes:
+      label: What could you help test?
