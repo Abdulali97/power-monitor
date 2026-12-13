@@ -8,7 +8,7 @@ dependencies {
     api(libs.coroutines.core)
     api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
+    testImplementation("org.xerial:sqlite-jdbc:3.55.0.0")
 }
 tasks.register<JavaExec>("simulate") {
     dependsOn(tasks.testClasses)
