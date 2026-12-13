@@ -7,6 +7,23 @@ The most important part of releasing Voltstead is keeping the signing identity. 
 | Voltstead Dev | `com.abdulali.powermonitor.debug` | Test installs. Separate storage, permissions and certificate. |
 | Voltstead | `com.abdulali.powermonitor` | Long-lived installation signed with your persistent key. |
 
+## Verify a downloaded APK
+
+Download the APK and checksum from [GitHub Releases](https://github.com/Abdulali97/power-monitor/releases). Keep both in the same directory. On a workstation with Android build tools, run the following commands, adjusting the version for your file.
+
+```bash
+sha256sum -c Voltstead-0.2.0.apk.sha256
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Voltstead-0.2.0.apk
+```
+
+The official Android signing certificate for 0.2.0 has the following SHA-256 fingerprint.
+
+```text
+CF:AA:0C:80:07:5B:CC:38:16:D8:62:B7:7F:F4:22:DE:21:0C:D3:8C:11:A2:2A:8E:A3:91:BF:F4:82:B8:01:C5
+```
+
+When comparing with `apksigner`, ignore case and colons. A checksum catches a damaged download. A trusted certificate fingerprint lets you check who signed it. Self-built apps have a different signer.
+
 ## Prepare a build
 
 1. Start from a reviewed revision of `main`. Follow [the build guide](build.md) and run `make build test lint`, `make e2e` and `./gradlew :app:lintRelease`.
@@ -58,5 +75,5 @@ Export important history first. From the repository root, use `make install APK=
 
 - [ ] Check the [device checklist](hardware.md#phone-checklist), including a same-key upgrade, USB reconnect, screen-off monitoring and Wi-Fi pairing. Record the phone and UPS firmware tested.
 - [ ] Confirm release signing, package ID and version. Verify the bundled dashboard with `python3 scripts/check-apk.py app/build/outputs/apk/release/app-release.apk`.
-- [ ] Tag the tested commit as `vX.Y.Z`. Include `app-release.apk`, `app-release.apk.sha256`, the signer fingerprint, update notes and known limitations with the GitHub Release.
+- [ ] Tag the tested commit as `vX.Y.Z`. Name the file `Voltstead-X.Y.Z.apk` and regenerate the checksum with the published name. Include both files, the signer fingerprint, update notes and known limitations with the GitHub Release.
 - [ ] Keep debug and unsigned APKs, keystores, simulator logs and private telemetry out of the release.

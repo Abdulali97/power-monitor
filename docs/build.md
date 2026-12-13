@@ -52,3 +52,10 @@ python3 scripts/check-apk.py app/build/outputs/apk/debug/app-debug.apk
 - **Screenshots** are reproducible with `make screenshots` after installing Chromium through Playwright. Browse `app/build/reports/screens/` and `build/screens/`. Review the images before copying them into `docs/screenshots/`. The browser tour seeds an isolated in-memory history.
 
 Run [the hardware checklist](hardware.md#phone-checklist) on a real phone before distributing a build. The automated suite cannot exercise the physical USB cable or a vendor’s background restrictions.
+
+
+## Updating dependencies
+
+The [Gradle version catalog](../gradle/libs.versions.toml) keeps the Android, JVM, serialization and Compose plugins on one Kotlin version. The Room compiler and runtime also share a version. Check compatibility with the Gradle wrapper, Android Gradle plugin, SDK and KSP before updating the group. The current toolchain uses SDK 35 and Gradle 8.11.1. Moving to Compose BOM 2026.12.00 requires SDK 37 and Android Gradle plugin 9.1 or newer. Kotlin 2.5 requires at least Gradle 8.14. Treat these as a coordinated migration and repeat the phone checks before shipping it.
+
+Keep Vite and its React plugin together. Regenerate `web/package-lock.json` with npm and verify a clean `npm ci`. If a peer range conflicts, choose compatible versions. Run the production web build as well as unit tests. The Android server only serves the bundled assets.

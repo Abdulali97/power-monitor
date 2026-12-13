@@ -15,6 +15,7 @@ Voltstead turns an Android phone into a **read-only monitor for the FARBER WPHVT
 Built for the home office, a small server rack, or anyone who has come back to a beeping UPS and wondered when the power went out. Everything runs locally. There’s no account, subscription or cloud service.
 
 <p align="center">
+  <a href="https://github.com/Abdulali97/power-monitor/releases/latest"><strong>Download the APK</strong></a> ·
   <a href="docs/getting-started.md"><strong>Set up your phone</strong></a> ·
   <a href="docs/tour.md"><strong>See all screens</strong></a> ·
   <a href="docs/build.md"><strong>Build the APK</strong></a> ·
@@ -43,7 +44,7 @@ The first supported profile comes from a **FARBER 1 kVA / 800 W** unit speaking 
 
 ## Try it in five minutes
 
-1. **Install.** For a test drive, open a successful [main build](https://github.com/Abdulali97/power-monitor/actions/workflows/android.yml?query=branch%3Amain), download `voltstead-debug` and unzip it. Install `app-debug.apk`. The launcher calls it **Voltstead Dev**. For a long-term installation, use a [release signed with a persistent key](docs/release.md).
+1. **Install.** Open the [latest release](https://github.com/Abdulali97/power-monitor/releases/latest), download the signed Voltstead APK under **Assets** and open it on Android. If you previously installed Power Monitor, [check the update notes](docs/release.md#updating-an-installed-phone) before changing anything.
 2. **Watch a power cut without unplugging anything.** With the UPS disconnected, open **Settings → Simulation → Restoration**. Watch the overview switch from battery to mains after ten seconds, then open History.
 3. **Connect the UPS.** Plug the USB data cable into the phone, tap **Connect USB** and approve Android’s prompt. Look for **USB** at the top. Enable notifications for outage alerts.
 4. **Open on a computer.** Choose **Settings → Local dashboard → Private Wi-Fi**, then enable the HTTPS gateway. Use **Copy HTTPS address** or scan the QR code. Keep **`https://` and the port**. Compare the certificate fingerprint with the phone before entering the one-use code.

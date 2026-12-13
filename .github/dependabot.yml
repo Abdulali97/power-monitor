@@ -12,14 +12,19 @@ updates:
     schedule:
       interval: monthly
     groups:
+      # Resolve the Vite peer range and React plugin in the same lockfile.
+      web-toolchain:
+        patterns: ["vite", "@vitejs/*", "vitest", "typescript"]
       dashboard:
+        patterns: ["*"]
         update-types: [minor, patch]
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: monthly
     groups:
-      kotlin:
-        patterns: ["org.jetbrains.kotlin*", "com.google.devtools.ksp*"]
-      android:
-        patterns: ["androidx.*"]
+      # A new Compose BOM may also require a new SDK and Android Gradle plugin.
+      android-toolchain:
+        patterns: ["org.jetbrains.kotlin*", "com.google.devtools.ksp*", "com.android.*", "androidx.*", "gradle-wrapper"]
+      test-libraries:
+        patterns: ["org.robolectric:*", "junit:*", "org.xerial:*"]

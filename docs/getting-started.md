@@ -4,9 +4,11 @@ You can try the whole app with the UPS disconnected. Start there if you’re uns
 
 ## Install and try a power cut
 
-For a test install, sign in to GitHub, open [Actions](https://github.com/Abdulali97/power-monitor/actions/workflows/android.yml?query=branch%3Amain) and choose a successful run on `main`. Under **Artifacts**, download `voltstead-debug` and extract it. On Ubuntu run `sha256sum -c app-debug.apk.sha256` inside the extracted folder. Transfer the APK to the phone, open it and approve the install for the file manager if asked. You can turn that permission off again afterwards.
+Download the signed APK and matching `.sha256` file from the [latest release](https://github.com/Abdulali97/power-monitor/releases/latest). On Ubuntu, save both files in a new folder and run `sha256sum -c Voltstead-*.apk.sha256` there. You can also [verify the signing certificate](release.md#verify-a-downloaded-apk).
 
-Open **Voltstead Dev**. For everyday use, choose a [signed release](release.md) with a stable update key. Debug and release installations use separate storage. If Android says the package conflicts with a previous build, **keep the installed app** until you have read [the update notes](release.md#updating-an-installed-phone).
+Transfer the APK to the phone and tap it. If Android asks, allow the file manager to install apps. You can turn that permission off afterwards. Open **Voltstead**. If Android reports a conflict with an older installation, **keep the installed app** until you have read [the update notes](release.md#updating-an-installed-phone).
+
+To try an unreleased change, download `voltstead-debug` from a successful [Actions run](https://github.com/Abdulali97/power-monitor/actions/workflows/android.yml?query=branch%3Amain) and extract `app-debug.apk`. It installs separately as **Voltstead Dev**, with its own storage, USB permissions and HTTPS identity.
 
 1. With no UPS connected, look for the **Simulation** badge. The values will change every few seconds. No USB permission is needed.
 2. In **Settings → Alerts & power**, enable outage and warning alerts. On Android 13 or later, allow notifications when prompted. Check the notification channel if the phone stays quiet.
