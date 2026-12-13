@@ -1,1 +1,8 @@
+* text=auto
+gradlew text eol=lf
 gradlew.bat text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.jar binary
+web/package-lock.json linguist-generated=true
+app/schemas/**/*.json linguist-generated=true

@@ -16,4 +16,4 @@ for _ in {1..100}; do
 done
 grep -q '^Viewer ' build/simulation.log
 cd web
-npm run e2e
+if [[ ${PM_TOUR:-} == 1 ]]; then node e2e/gallery.mjs; else npm run e2e; fi

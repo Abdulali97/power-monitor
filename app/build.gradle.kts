@@ -13,28 +13,16 @@ android {
         manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-    val store = System.getenv("PM_KEYSTORE")
-    if (store != null) {
-        signingConfigs.create("stable") {
-            storeFile = file(store)
-            storePassword = System.getenv("PM_STORE_PASSWORD")
-            keyAlias = System.getenv("PM_KEY_ALIAS")
-            keyPassword = System.getenv("PM_KEY_PASSWORD")
-        }
     }
     buildTypes {
         debug {
-            if (providers.gradleProperty("dashboardCheck").isPresent) {
-                applicationIdSuffix = ".dashboardcheck"
-                resValue("string", "check_name", "Power Monitor Check")
-                manifestPlaceholders["appLabel"] = "@string/check_name"
-            }
+            applicationIdSuffix = ".debug"
+            resValue("string", "debug_name", "Voltstead Dev")
+            manifestPlaceholders["appLabel"] = "@string/debug_name"
         }
-        release { if (store != null) signingConfig = signingConfigs.getByName("stable") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -51,6 +39,7 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 val dashboard by tasks.registering(Exec::class) {
     workingDir("../web")
+    inputs.file("../LICENSE")
     inputs.files(fileTree("../web") { exclude("node_modules", "dist", "test-results", "playwright-report") })
     outputs.dir("../web/dist")
     commandLine("npm", "run", "build")

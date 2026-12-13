@@ -3,6 +3,9 @@ package power.android
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Bitmap
@@ -14,16 +17,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
@@ -37,89 +48,85 @@ import power.*
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 }
-@Composable private fun Toggle(app: PowerApp,name: String,label: String,initial: Boolean=false,change: (Boolean)->Unit={}) {
-    var selected by remember { mutableStateOf(app.prefs.getBoolean(name,initial)) }
-    Row(verticalAlignment=Alignment.CenterVertically) {
+@Composable private fun togglePreference(app: PowerApp,name: String,label: String,initial: Boolean=false,
+    change: (Boolean)->Unit={}): Boolean {
+    var selected by remember(name) { mutableStateOf(app.prefs.getBoolean(name,initial)) }
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(selected,role=Role.Switch) {
+        selected=it
+        app.prefs.edit { putBoolean(name,it) }
+        change(it)
+    },verticalAlignment=Alignment.CenterVertically) {
         Text(label,Modifier.weight(1f))
-        Switch(selected,{
-            selected=it
-            app.prefs.edit { putBoolean(name,it) }
-            change(it)
-        })
+        Switch(selected,null)
+    }
+    return selected
+}
+
+@Composable private fun NotificationPrompt(app: PowerApp,permission: ()->Unit) {
+    val notifications=app.getSystemService(NotificationManager::class.java)
+    val activity=LocalActivity.current
+    var blocked by remember { mutableStateOf(false) }
+    var needsPermission by remember { mutableStateOf(false) }
+    var requested by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(app) {
+        needsPermission=Build.VERSION.SDK_INT>=33 &&
+            app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
+        blocked=!notifications.areNotificationsEnabled() ||
+            notifications.getNotificationChannel("alerts")?.importance==NotificationManager.IMPORTANCE_NONE
+        onPauseOrDispose {}
+    }
+    if(needsPermission || blocked) {
+        Note("Android is blocking alerts. Allow notifications to hear about outages and warnings.")
+        if(needsPermission && !requested) {
+            TextButton({ requested=true; permission() }) { Text("Allow Android notifications") }
+        } else {
+            TextButton({
+                runCatching {
+                    activity?.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(AndroidSettings.EXTRA_APP_PACKAGE,app.packageName))
+                }.onFailure { app.problem.value="Open Android Settings → Apps → Voltstead → Notifications." }
+            }) { Text("Open notification settings") }
+        }
     }
 }
+
 @Composable fun Settings(app: PowerApp,m: Monitor?,source: String,net: NetworkState,tick: Long,theme: String,
     setTheme: (String)->Unit,connect: ()->Unit,permission: ()->Unit,developer: ()->Unit) {
     SecureScreen()
     Panel("Monitoring") {
         Choices(listOf("Simulation","Replay","USB"),if(m==null) "" else source) {
-            if(it=="USB") connect() else app.start(it)
+            if(it=="USB") connect() else if(m==null || it!=source) app.start(it)
         }
         if(source=="Simulation" && m?.transport is Simulator) {
             val sim=m.transport as Simulator
             var scene by remember(sim) { mutableStateOf(sim.scenario.name) }
-            Note("Simulated scenario")
-            Choices(Scenario.entries.map { it.name },scene) {
-                scene=it; sim.scenario=Scenario.valueOf(it); m.reconnect()
+            Note("Swipe through sample scenarios. Try Restoration to see a short outage and the return of mains power.")
+            val scenes = remember { Scenario.entries.associateBy { it.name.lowercase().replace('_',' ').replaceFirstChar(Char::uppercaseChar) } }
+            Choices(scenes.keys.toList(),scenes.entries.first { it.value.name==scene }.key) {
+                val next=scenes.getValue(it)
+                scene=next.name
+                sim.scenario=next
+                m.reconnect()
             }
         }
         if(source=="Replay") Note("Recorded battery and mains snapshots alternate every 30 seconds.")
         if(m!=null) OutlinedButton({app.stopMonitoring()}) { Text("Stop monitoring") }
         else Button({ if(source=="USB") connect() else app.start(source) }) { Text("Start $source") }
-        Toggle(app,"alerts","Outage and warning alerts",true) { if(it) permission() }
-        if(Build.VERSION.SDK_INT>=33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-            TextButton(permission) { Text("Allow Android notifications") }
-        Toggle(app,"awake","Keep CPU awake for USB")
+    }
+    DashboardSettings(app,m,net,tick,developer)
+    Panel("Alerts & power") {
+        if(togglePreference(app,"alerts","Outage and warning alerts",true)) NotificationPrompt(app,permission)
+        togglePreference(app,"awake","Keep CPU awake for USB")
         Note("Uses short, renewable wake locks. Disabled when the phone reports low battery.")
-        var expanded by remember { mutableStateOf(false) }
+        var expanded by rememberSaveable { mutableStateOf(false) }
         TextButton({expanded=!expanded}) { Text("Polling intervals") }
         if(expanded) Intervals.defaults.forEach { (cmd,seconds) ->
             var current by remember { mutableIntStateOf(app.prefs.getInt(cmd.name,seconds)) }
             Detail(cmd.name,"$current s")
             Slider(current.toFloat(),{ current=it.toInt() },valueRange=seconds.toFloat()..seconds*10f,
+                modifier=Modifier.semantics { contentDescription="${cmd.name} polling interval in seconds" },
                 onValueChangeFinished={ app.prefs.edit { putInt(cmd.name,current) }; m?.intervals=app.intervals(); m?.refresh(true) })
         }
-    }
-    Panel("Local dashboard") {
-        Toggle(app,"server","Enable HTTPS gateway") { if(!it) app.access.revoke() }
-        var local by remember { mutableStateOf(app.prefs.getBoolean("loopback",false)) }
-        Choices(listOf("Private Wi-Fi","ADB only"),if(local) "ADB only" else "Private Wi-Fi") {
-            local=it=="ADB only"
-            app.access.revoke()
-            app.prefs.edit { putBoolean("loopback",local) }
-        }
-        if(local) Note("Loopback only. Use adb forward from a paired computer.")
-        var value by remember { mutableStateOf(app.prefs.getInt("port",9443).toString()) }
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            OutlinedTextField(value,{value=it.filter(Char::isDigit).take(5)},label={Text("HTTPS port")},
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.weight(1f))
-            TextButton({app.prefs.edit { putInt("port",value.toInt()) }},enabled=(value.toIntOrNull() ?: 0) in 1024..65535) { Text("Apply") }
-        }
-        Detail("Server",net.status)
-        if(net.url.isNotEmpty()) {
-            val image = remember(net.url) {
-                val matrix=QRCodeWriter().encode(net.url,BarcodeFormat.QR_CODE,400,400)
-                val pixels=IntArray(160000) { if(matrix[it%400,it/400]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
-                Bitmap.createBitmap(pixels,400,400,Bitmap.Config.ARGB_8888).asImageBitmap()
-            }
-            Image(image,"Dashboard URL QR code",Modifier.size(160.dp).align(Alignment.CenterHorizontally))
-            Raw(net.url)
-            val browser = androidx.compose.ui.platform.LocalUriHandler.current
-            var browserError by remember(net.url) { mutableStateOf(false) }
-            OutlinedButton({
-                browserError = runCatching { browser.openUri(net.url) }.isFailure
-            }) { Text("Open dashboard") }
-            if(browserError) Note("Open the full HTTPS address in a browser.")
-            Note(if(net.status=="ADB only")
-                "This address works on this phone only. Select Private Wi-Fi for direct access from another device, or use adb forward."
-                else "Use the full https:// address and port on the same Wi-Fi. If only this phone connects, check guest Wi-Fi, client isolation and VPN routing.")
-            Note("Verify this SHA-256 fingerprint in your browser before accepting the self-signed certificate or entering a code.")
-            Raw(net.fingerprint)
-            Note("One-use viewer code · rotates after five minutes")
-            Text(remember(tick) {app.access.pairCode()},fontFamily=FontFamily.Monospace,fontSize=21.sp,letterSpacing=2.sp)
-            TextButton({app.access.revoke()}) { Text("Revoke all sessions") }
-        } else Note("Start monitoring and enable sharing to pair a browser. No internet connection required.")
-        OutlinedButton(developer) { Text("Developer access") }
     }
     Panel("Preferences") {
         Note("Theme")
@@ -130,15 +137,15 @@ import power.*
             days=it.toInt(); app.prefs.edit { putInt("retention",days) }; m?.retentionDays=days
         }
         Note("Imported samples are kept separately. Shorter retention removes older live data during cleanup.")
-        Detail("Power Monitor","v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        Detail(stringResource(R.string.app_name),"v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
     }
     Export(app,source)
 }
 @Composable fun Export(app: PowerApp,source: String) {
     val scope=rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
-    var json by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(source) }
+    var json by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf(source) }
     fun perform(block: ()->String) {
         status="Working…"
         scope.launch {
@@ -172,13 +179,19 @@ import power.*
         if(uri!=null) perform { app.history.importTermux(app,uri) }
     }
     Panel("Transfer history") {
-        Note("Export $source or import a copy of the Termux SQLite database. Choose Termux and All in History to see old samples.")
-        Row {
+        Note("Save all $source readings, including dates outside the chart. Keep exported files private.")
+        val busy=status=="Working…"
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
             listOf("CSV","JSON").forEach { type ->
-                TextButton({ json=type=="JSON"; selected=source; save.launch("power-$source.${type.lowercase()}") }) { Text("Save $type") }
+                TextButton({
+                    json=type=="JSON"
+                    selected=source
+                    save.launch("voltstead-$source.${type.lowercase()}")
+                },enabled=!busy) { Text("Save $type") }
             }
         }
-        OutlinedButton({ load.launch(arrayOf("*/*")) }) { Text("Import Termux copy") }
+        Note("Use a copy of the Termux SQLite database up to 256 MiB. View imported samples under History → Termux → All.")
+        OutlinedButton({ load.launch(arrayOf("*/*")) },enabled=!busy) { Text("Import Termux copy") }
         if(status.isNotBlank()) Note(status)
     }
 }
@@ -228,7 +241,7 @@ import power.*
             } else {
                 @Suppress("DEPRECATION")
                 val confirm=app.getSystemService(KeyguardManager::class.java)
-                    .createConfirmDeviceCredentialIntent("Power Monitor","Allow read-only diagnostics for 15 minutes")
+                    .createConfirmDeviceCredentialIntent(app.getString(R.string.app_name),"Allow read-only diagnostics for 15 minutes")
                 if(confirm!=null) unlock.launch(confirm)
                 else authMessage="Set an Android screen lock to authenticate developer access."
             }
@@ -267,7 +280,7 @@ import power.*
     }
     if(results.isNotEmpty()) Panel("Output") {
         OutlinedTextField(search,{search=it},label={Text("Filter results")},singleLine=true)
-        TextButton({save.launch("power-diagnostics.json")}) { Text("Export JSON") }
+        TextButton({save.launch("voltstead-diagnostics.json")}) { Text("Export JSON") }
         if(exportState.isNotEmpty()) Note(exportState)
         results.forEach { r ->
             val text=wire.encodeToString(r)
@@ -279,4 +292,94 @@ import power.*
             }
         }
     }
+}
+
+@Composable fun DashboardSettings(app: PowerApp,m: Monitor?,net: NetworkState,tick: Long,developer: ()->Unit) {
+    var local by remember { mutableStateOf(app.prefs.getBoolean("loopback",false)) }
+    var port by remember { mutableIntStateOf(app.prefs.getInt("port",9443)) }
+    Panel("Local dashboard") {
+        Choices(listOf("Private Wi-Fi","ADB only"),if(local) "ADB only" else "Private Wi-Fi") {
+            val next=it=="ADB only"
+            if(next!=local) {
+                local=next
+                app.access.revoke()
+                app.prefs.edit { putBoolean("loopback",local) }
+            }
+        }
+        Note(if(local) "Only this phone and computers with an ADB tunnel can connect."
+            else "Use a trusted Wi-Fi network. Connect your computer to the same network as this phone.")
+        val enabled=togglePreference(app,"server","Enable HTTPS gateway") { if(!it) app.access.revoke() }
+        // The listener rebinds asynchronously. Never offer the previous URL during a change.
+        val ready=enabled && m!=null && net.url.startsWith("https://") &&
+            net.url.endsWith(":$port") && local==net.url.startsWith("https://127.0.0.1:") &&
+            net.fingerprint.isNotBlank()
+        when {
+            !enabled -> Note("Enable sharing to open the dashboard in a browser.")
+            m==null -> Note("Start monitoring above to bring the dashboard online.")
+            ready -> DashboardLink(app,net,tick,local,port)
+            else -> Detail("Server",if(net.url.isNotEmpty() || net.status=="Off") "Starting…" else net.status)
+        }
+        var editing by rememberSaveable { mutableStateOf(false) }
+        TextButton({ editing=!editing }) { Text(if(editing) "Cancel port change" else "Change HTTPS port · $port") }
+        if(editing) {
+            var value by rememberSaveable { mutableStateOf(port.toString()) }
+            val next=value.toIntOrNull()
+            val valid=next!=null && next in 1024..65535
+            OutlinedTextField(value,{value=it.filter { c -> c in '0'..'9' }.take(5)},label={Text("HTTPS port")},
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,isError=!valid,
+                supportingText={Text(if(valid) "Changing the port disconnects paired devices." else "Choose a port from 1024 to 65535.")},
+                modifier=Modifier.fillMaxWidth())
+            Button({
+                port=requireNotNull(next)
+                app.access.revoke()
+                app.prefs.edit { putInt("port",port) }
+                editing=false
+            },enabled=valid && next!=port) { Text("Apply port") }
+        }
+        OutlinedButton(developer) { Text("Developer access") }
+    }
+}
+
+@Composable private fun DashboardLink(app: PowerApp,net: NetworkState,tick: Long,local: Boolean,port: Int) {
+    val browser=LocalUriHandler.current
+    var feedback by remember(net.url) { mutableStateOf("") }
+    Detail("Server",net.status)
+    Text("1. Open the full address",fontWeight=FontWeight.SemiBold)
+    if(local) {
+        Note("On a computer, run this first with ADB connected.")
+        Raw("adb forward tcp:$port tcp:$port")
+    } else {
+        val image=remember(net.url) {
+            val matrix=QRCodeWriter().encode(net.url,BarcodeFormat.QR_CODE,400,400)
+            val pixels=IntArray(160000) { if(matrix[it%400,it/400]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+            Bitmap.createBitmap(pixels,400,400,Bitmap.Config.ARGB_8888).asImageBitmap()
+        }
+        Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+            Image(image,"Scan to open the HTTPS address on another device",Modifier.size(160.dp))
+        }
+    }
+    Raw(net.url)
+    Note("Keep https:// and the port. A bare IP address can open an empty page.")
+    Button({
+        feedback=if(runCatching { browser.openUri(net.url) }.isSuccess) "" else "Copy the address and paste it into your browser."
+    }) { Text("Open dashboard") }
+    OutlinedButton({
+        feedback=runCatching {
+            app.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText("Dashboard URL",net.url))
+            "HTTPS address copied"
+        }.getOrDefault("Could not copy. Select the address above.")
+    }) { Text("Copy HTTPS address") }
+    if(feedback.isNotEmpty()) Note(feedback)
+    Text("2. Verify the certificate",fontWeight=FontWeight.SemiBold)
+    Note("Compare every digit of the browser’s SHA-256 fingerprint with this one. Only continue if they match.")
+    Raw(net.fingerprint)
+    Text("3. Enter the viewer code",fontWeight=FontWeight.SemiBold)
+    Text(remember(tick) { app.access.pairCode() },fontFamily=FontFamily.Monospace,fontSize=20.sp,letterSpacing=1.sp)
+    Note("The code changes after one use or five minutes. Reloading the page requires a fresh code.")
+    TextButton({
+        app.access.revoke()
+        feedback="All sessions revoked"
+    }) { Text("Revoke all sessions") }
+    if(!local) Note("If only this phone connects, check for guest Wi-Fi, client isolation or a VPN.")
 }

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {Activity,ArrowDownLeft,ArrowUpRight,ArrowRight,BatteryMedium,CheckCircle2,Clock3,Download,Info,TriangleAlert,Thermometer,PlugZap,RadioTower,ShieldCheck,Zap} from 'lucide-react'
-import {api,date,download,fmt,headers,time,type EventRow,type Metric,type Point,type Snapshot,type Stats} from './api'
+import {api,csv,date,download,fmt,time,type EventRow,type Metric,type Point,type Snapshot,type Stats} from './api'
 import {Flow} from './Flow'
 import {Chart,metrics} from './Charts'
 
@@ -38,7 +38,7 @@ function BatteryPanel({s,open}:{s:Snapshot;open?:()=>void}){
   </section>
 }
 function Range({value,onChange}:{value:string;onChange:(r:string)=>void}){
-  return <div className="selectbar">{Object.keys(ranges).map(r=><button key={r} className={value===r?'active':''} onClick={()=>onChange(r)}>{r}</button>)}</div>
+  return <div role="group" aria-label="Time range" className="selectbar">{Object.keys(ranges).map(r=><button key={r} aria-pressed={value===r} className={value===r?'active':''} onClick={()=>onChange(r)}>{r}</button>)}</div>
 }
 export function Warnings({s}:{s:Snapshot}){
   const ready=!s.stale && s.readings.QWS && !s.staleCommands.includes('QWS')
@@ -88,7 +88,7 @@ export function Overview({s,light,go}:{s:Snapshot;light:boolean;go:(v:string)=>v
         <div className="row"><h2>System status</h2><ShieldCheck size={20} className="mint"/></div>
         <Detail items={{'Input frequency':fmt(q?.fields.inputHz)+' Hz','Output frequency':fmt(q?.fields.outputHz)+' Hz',
           'Load':fmt(p?.loadPct,0)+' %','UPS warnings':s.stale||!s.readings.QWS||s.staleCommands.includes('QWS')?'Unknown':s.alarms.length||'None',
-          'Communication':s.health.connected?'Connected':s.health.message}}/>
+          'Communication':s.stale?'Last reading stale':s.health.connected?'Connected':s.health.message}}/>
         <button className="link" onClick={()=>go('Device')}>Device details <ArrowRight size={15}/></button>
       </section>
     </div>
@@ -99,26 +99,24 @@ export function Timeline({s,light,battery=false}:{s:Snapshot;light:boolean;batte
   const [range,choose]=useState('1h')
   const [source,select]=useState(s.source)
   const [error,fail]=useState('')
+  const [saving,pending]=useState(false)
   const {data:rows,error:missing}=useSeries(range,source)
   const stats=useLoad<Stats|null>(null,()=>api('statistics?since='+since(range)+'&source='+source+'&metric='+metric),[range,metric,source])
   const events=useLoad<EventRow[]>([],()=>api('outages?since='+since(range)+'&source='+source),[source,range])
   const [label,unit]=metrics[metric]
-  async function save(csv:boolean){
-    fail('')
+  async function save(format:'csv'|'json'){
+    fail('');pending(true)
     const path='history?limit=2000&since='+since(range)+'&source='+source
     try{
-      if(csv){
-        const res=await fetch('/api/v1/'+path+'&format=csv',{headers:headers()})
-        if(!res.ok) throw Error()
-        download(source+'.csv',await res.text())
-      }else download(source+'.json',await api(path))
-    }catch{ fail('Could not export data') }
+      download(source+'.'+format,format==='csv'?await csv(path):await api(path))
+    }catch{ fail('Could not export data. Check the connection and try again.') }
+    finally {pending(false)}
   }
   return <>
     {battery&&<div className="twocol"><BatteryPanel s={s}/><section className="panel"><h2>Physical configuration</h2>
       <Detail items={{'Bank':'2 × ASWAR in series','Per unit':'12 V · 18 Ah','Reported groups':s.readings.QBV?.fields.groups,
         'QBCO · unverified units':s.readings.QBCO?.raw,'Last report':time(s.readings.QBV?.ts)}}/>
-      <p>The reported group count may reflect scaling. Charging current and battery health are unavailable.</p></section></div>}
+      <p>Charge and runtime can fluctuate. Avoid using them to plan a shutdown. Charging current and battery health are unavailable.</p></section></div>}
     <section className="panel space-y-5">
       <div className="row wrap"><h2>{battery?'Bank voltage':label}</h2><Range value={range} onChange={choose}/></div>
       {!battery&&<div className="flex flex-wrap gap-3">
@@ -128,13 +126,13 @@ export function Timeline({s,light,battery=false}:{s:Snapshot;light:boolean;batte
       {missing||stats.error?<p className="caution">{missing||stats.error}</p>:rows.length&&stats.data?.count?
       <><Chart rows={rows} fields={[metric]} light={light}/>
         <div className="stats"><span>Min <b>{fmt(stats.data?.minimum)} {unit}</b></span><span>Average <b>{fmt(stats.data?.average)} {unit}</b></span>
-        <span>Max <b>{fmt(stats.data?.maximum)} {unit}</b></span><span>Samples <b>{stats.data?.count}</b></span></div></>:<p className="empty">No measurements for this range.</p>}
-      <div className="flex gap-3 flex-wrap items-center"><button className="outline" onClick={()=>save(true)}><Download size={15}/>CSV</button><button className="outline" onClick={()=>save(false)}>JSON</button><p>Latest 2,000 samples</p></div>
-      {error&&<p className="caution">{error}</p>}
+        <span>Max <b>{fmt(stats.data?.maximum)} {unit}</b></span><span>Samples <b>{stats.data?.count}</b></span></div></>:<p className="empty">{!stats.data?'Loading measurements…':source==='Termux'?'No readings here. Import a Termux copy on the phone, then choose All.':'No measurements here. Try another range or measurement.'}</p>}
+      <div className="flex gap-3 flex-wrap items-center"><button className="secondary" disabled={saving||!rows.length} onClick={()=>save('csv')}><Download size={15}/>CSV</button><button className="secondary" disabled={saving||!rows.length} onClick={()=>save('json')}>JSON</button><p>{saving?'Preparing download…':'Latest 2,000 samples · all measurements'}</p></div>
+      {error&&<p role="alert" className="caution">{error}</p>}
     </section>
     <section className="panel"><div className="row"><h2>Outages & restorations</h2><Clock3 size={18}/></div>
       {events.data.length===0?<p className="empty">{events.error||'No outages recorded in this range.'}</p>:
-        <><p className="mt-4">{events.data.filter(e=>e.type==='outage').length} outages · {Math.round(events.data.reduce((a,e)=>a+(e.durationMs??0),0)/1000)} s in completed sessions</p>
+        <><p className="mt-4">Outages started · {events.data.filter(e=>e.type==='outage').length} &nbsp; / &nbsp; Time on battery · {Math.round(events.data.reduce((a,e)=>a+(e.durationMs??0),0)/1000)} s in completed sessions</p>
         {events.data.map((e,i)=><div className="event" key={i}>{e.type==='outage'?<RadioTower className="caution"/>:<PlugZap className="mint"/>}
           <b>{e.message}</b><span>{e.durationMs!=null?Math.round(e.durationMs/1000)+' s · ':''}{date(e.ts)}</span></div>)}</>}
     </section>
@@ -154,9 +152,11 @@ export function Device({s}:{s:Snapshot}){
           'Last error':s.health.lastError,Descriptor:s.health.descriptor}}/></section>
     </div>
     <section className="panel"><h2>Electrical & temperature readings</h2>
-      {Object.entries(s.readings).map(([k,r])=><details key={k}><summary>{k} · {s.capabilities[k].description} {s.staleCommands.includes(k)?' · Stale':''}</summary><p>{time(r.ts)}</p><pre>{r.raw}</pre><Detail items={Object.fromEntries(Object.entries(r.fields).map(([key,v])=>[key,String(v??'—')+' · '+(r.quality[key]??'reported')]))}/></details>)}
+      <p className="mt-2">Expand a query to see its raw reply and how each value was interpreted.</p>
+      {Object.entries(s.readings).map(([k,r])=><details key={k}><summary>{k} · {s.capabilities[k].description} {s.stale||s.staleCommands.includes(k)?' · Stale':''}</summary><p>{time(r.ts)}</p><pre>{r.raw}</pre><Detail items={Object.fromEntries(Object.entries(r.fields).map(([key,v])=>[key,String(v??'—')+' · '+(r.quality[key]??'reported')]))}/></details>)}
     </section>
     <section className="panel"><h2>Discovery profile</h2>
+      <p className="mt-2">Only validated queries can reach the UPS. The rest are listed for reference.</p>
       {Object.entries(s.capabilities).map(([k,c])=><div className="event" key={k}>{c.validated?<CheckCircle2 className="mint" size={16}/>:<Info size={16}/>}<b>{k}</b> {c.description}<span>{c.validated?'Validated':c.discovery}</span></div>)}
     </section>
   </>

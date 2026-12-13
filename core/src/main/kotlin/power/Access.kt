@@ -46,10 +46,14 @@ class Access(private val clock: () -> Long = ::ticks) {
         code = ""
     }
     private fun matches(a: String, b: String) = b.isNotEmpty() && MessageDigest.isEqual(a.toByteArray(),b.toByteArray())
-    @Synchronized fun pair(input: String): Session? {
+    @Synchronized internal fun sessionLimitReached(): Boolean {
         val time = clock()
         sessions.entries.removeAll { it.value.second <= time }
-        if (sessions.size >= 24) return null
+        return sessions.size >= 24
+    }
+    @Synchronized fun pair(input: String): Session? {
+        if (sessionLimitReached()) return null
+        val time = clock()
         val developer = developer() && matches(input,dev)
         if (!developer && (time >= monitorDeadline || !matches(input,code))) return null
         if (developer) dev = pairingCode() else code = ""

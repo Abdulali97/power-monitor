@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontFamily
@@ -17,6 +18,7 @@ import java.util.*
 
 @Composable fun Battery(app: PowerApp,s: Snapshot?,source: String) {
     val b = s?.readings?.get(Command.QBV)
+    if(s==null) Note("Monitoring is stopped. Your saved $source readings are still shown below.")
     Panel {
         Tag("Firmware estimates · unreliable",warning)
         Note("Charge and runtime fluctuate on this model. Do not use them to plan a shutdown.")
@@ -27,8 +29,8 @@ import java.util.*
     }
     PairValues("Bank voltage",fmt(s?.power?.bankV," V"),"Nominal energy","432 Wh")
     Plot(app,source,s?.power?.ts,"bankV",3600000L)
-    Panel("Physical bank") {
-        Note("2 × ASWAR 12 V 18 Ah in series · 24 V nominal")
+    Panel("Reference battery bank") {
+        Note("2 × ASWAR 12 V 18 Ah in series · 24 V nominal. Check your battery labels if your pack differs.")
         Detail("Reported groups",fmt(b?.n("groups"),"",0))
         Note("The group count is unverified. It does not describe the physical pack. Health and charging current are unavailable.")
         Detail("Protection · QBCO",s?.readings?.get(Command.QBCO)?.raw ?: "—")
@@ -42,25 +44,33 @@ fun Point.metric(key: String) = when(key) {
     "outputA" -> outputA; "apparentVA" -> apparentVA; else -> temperatureC
 }
 @Composable fun Timeline(app: PowerApp,active: String,last: Long?) {
-    var source by remember(active) { mutableStateOf(active) }
-    var metric by remember { mutableStateOf("inputV") }
+    var source by rememberSaveable(active) { mutableStateOf(active) }
+    var metric by rememberSaveable { mutableStateOf("inputV") }
     val ranges = linkedMapOf("15 min" to 900000L,"1 hour" to 3600000L,"24 hours" to 86400000L,"7 days" to 604800000L,"All" to 0L)
-    var range by remember { mutableStateOf("1 hour") }
+    var range by rememberSaveable { mutableStateOf("1 hour") }
+    Note("Swipe to choose a source, time range and reading. These filters leave monitoring unchanged.")
     Choices(listOf("USB","Simulation","Replay","Termux"),source) { source=it }
     Choices(ranges.keys.toList(),range) { range=it }
     Choices(labels.values.toList(),labels.getValue(metric)) { choice -> metric=labels.entries.first { it.value==choice }.key }
     Plot(app,source,last,metric,ranges.getValue(range))
-    var events by remember(source,range) { mutableStateOf(emptyList<Event>()) }
+    var events by remember(source,range) { mutableStateOf<List<Event>?>(null) }
+    var failed by remember(source,range) { mutableStateOf(false) }
     LaunchedEffect(source,last,range) {
         events = withContext(Dispatchers.IO) {
             val since = ranges.getValue(range).let { if(it==0L) 0L else now()-it }
             runCatching { app.history.events(source,since,Long.MAX_VALUE,60,false)
-                .filter { it.type!="audit" && it.type!="connected" }.take(20) }.getOrDefault(emptyList())
+                .filter { it.type!="audit" && it.type!="connected" }.take(20) }.getOrNull()
         }
+        failed=events==null
     }
     Panel("Outages & events") {
-        if(events.isEmpty()) Note("No outages or warnings in this range.")
-        events.forEach { e ->
+        when {
+            failed -> Text("Could not read saved events. Check phone storage.",color=colors.error)
+            events==null -> Note("Loading events…")
+            source=="Termux" -> Note("Termux imports include readings only.")
+            events.isNullOrEmpty() -> Note("No events to show for $source in this range.")
+        }
+        events.orEmpty().forEach { e ->
             Note(SimpleDateFormat("MMM d · HH:mm:ss",Locale.getDefault()).format(Date(e.ts)))
             Text(e.message + (e.durationMs?.let { " · ${it/1000} s" } ?: ""))
         }
@@ -70,7 +80,7 @@ fun Point.metric(key: String) = when(key) {
 
 @Composable fun Plot(app: PowerApp,source: String,last: Long?,metric: String,range: Long) {
     var data by remember(source,range,metric) { mutableStateOf<Pair<Stats,List<Point>>?>(null) }
-    var error by remember { mutableStateOf(false) }
+    var error by remember(source,range,metric) { mutableStateOf(false) }
     LaunchedEffect(last,range,source,metric) {
         data = withContext(Dispatchers.IO) {
             runCatching {
@@ -85,7 +95,8 @@ fun Point.metric(key: String) = when(key) {
         when {
             error -> Text("History unavailable",color=colors.error)
             data==null -> Note("Loading samples…")
-            stats.count==0L || rows.isEmpty() -> Note("No samples yet. Try a longer range.")
+            stats.count==0L || rows.isEmpty() -> Note(if(range==0L) "No saved $source samples for this reading."
+                else "No $source samples for this reading. Try a longer range.")
             else -> {
                 val color = colors.primary
                 val grid = colors.surfaceVariant
@@ -110,9 +121,10 @@ fun Point.metric(key: String) = when(key) {
                         }
                     }
                 }
-                Detail("${stats.count} readings",source)
+                Detail(if(stats.count==1L) "1 reading" else "${stats.count} readings",source)
                 Detail("Min / avg / max",listOf(low,stats.average,high).joinToString(" / ") { fmt(it) })
-                Note("${stamp(rows.first().ts)}  –  ${stamp(rows.last().ts)}")
+                val format=SimpleDateFormat("MMM d · HH:mm:ss",Locale.getDefault())
+                Note("${format.format(Date(rows.first().ts))}  –  ${format.format(Date(rows.last().ts))}")
             }
         }
     }
@@ -132,13 +144,14 @@ fun Point.metric(key: String) = when(key) {
         val r=s?.readings?.get(Command.QTPR)
         repeat(4) { i -> Detail("Sensor ${i+1}",fmt(r?.n("sensor${i+1}C")," °C")) }
         Note("QTPR · ${stamp(r?.ts)}")
+        if(s!=null && Command.QTPR in s.staleCommands) Text("Last temperature report is stale",color=warning)
     }
     Panel("Configuration · raw") {
         if(s==null) Note("Start monitoring to read configuration.")
         s?.configuration()?.forEach { (cmd,r) -> Detail(cmd.name,r.redacted().raw) }
     }
     Panel("Discovery · 50 queries") {
-        var all by remember { mutableStateOf(false) }
+        var all by rememberSaveable { mutableStateOf(false) }
         Note("24 formats verified against captures. Only these information requests are compiled into the driver.")
         TextButton({all=!all}) { Text(if(all) "Collapse" else "View capabilities") }
         if(all) Profile.capabilities.forEach { (name,c) ->

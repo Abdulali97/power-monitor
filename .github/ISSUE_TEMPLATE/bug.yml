@@ -1,0 +1,28 @@
+name: Bug report
+description: A reading, connection or screen behaved unexpectedly.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: Keep codes, tokens, serials, addresses and logs private. For a security issue, see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: App version, phone and Android version
+      placeholder: Voltstead Dev 0.2.0, Xiaomi 12 Lite, Android 14
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Which source was selected?
+      options: [USB, Simulation, Replay, Termux, Unsure]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened and what did you expect?
+      description: Give the steps and any error text. For dashboard issues include your browser, Private Wi-Fi or ADB only, and whether the full HTTPS address worked on the phone.
+    validations:
+      required: true

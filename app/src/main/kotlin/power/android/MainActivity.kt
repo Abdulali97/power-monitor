@@ -23,7 +23,11 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
@@ -47,12 +51,16 @@ class MainActivity : ComponentActivity() {
     private fun connect() {
         val device = app.usb.target()
         when {
-            device==null -> app.problem.value="Connect one FARBER 0665:5161 UPS via OTG, then retry."
+            device==null -> app.problem.value="No single compatible UPS found. Connect one FARBER WPHVT1K0L with a USB OTG data cable and retry."
             app.usb.hasPermission(device) -> app.start("USB")
             else -> {
                 app.problem.value="Waiting for USB permission…"
-                app.usb.requestPermission(device, PendingIntent.getBroadcast(this,3,Intent(USB_ACCESS).setPackage(packageName),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                try {
+                    app.usb.requestPermission(device, PendingIntent.getBroadcast(this,3,Intent(USB_ACCESS).setPackage(packageName),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                } catch (_: SecurityException) {
+                    app.problem.value="Android blocked USB access. Reconnect the cable and tap Connect USB."
+                }
             }
         }
     }
@@ -106,12 +114,18 @@ fun stamp(ts: Long?) = ts?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).f
         val source = s?.source ?: app.prefs.getString("source","Simulation")!!
         val tabs = listOf("Overview","Battery","History","Device","Settings")
         val icons = listOf(Icons.Default.Home,Icons.Default.Favorite,Icons.Default.DateRange,Icons.Default.Info,Icons.Default.Settings)
-        BackHandler(page!=0) { page=if(page==5) 3 else 0 }
+        var developerOrigin by rememberSaveable { mutableIntStateOf(3) }
+        val selectedTab = if(page==5) developerOrigin else page
+        val openDeveloper = { developerOrigin=page; page=5 }
+        val width = LocalWindowInfo.current.containerSize.width
+        val compact = with(LocalDensity.current) { width in 1 until (340.dp.toPx() * fontScale).toInt() }
+        BackHandler(page!=0) { page=if(page==5) developerOrigin else 0 }
         Scaffold(bottomBar={
             NavigationBar(containerColor=colors.surface) {
                 tabs.forEachIndexed { i,label ->
-                    NavigationBarItem(page==i || (page==5 && i==3),{page=i},
-                        icon={ Icon(icons[i],null) },label={Text(label,fontSize=11.sp,maxLines=1)})
+                    NavigationBarItem(selectedTab==i,{page=i},
+                        icon={ Icon(icons[i],if(compact) label else null) },
+                        label=if(compact) null else { { Text(label,fontSize=11.sp,maxLines=1) } })
                 }
             }
         }) { insets ->
@@ -119,31 +133,24 @@ fun stamp(ts: Long?) = ts?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).f
                 Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.icon),null,Modifier.size(32.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("Power Monitor",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp)
+                    Text(stringResource(R.string.app_name),Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=if(compact) 16.sp else 19.sp)
                     Tag(if(monitor==null) "Stopped" else source,if(source=="USB" && monitor!=null) colors.primary else warning)
                 }
                 key(page) {
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp)
+                    Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max=640.dp).fillMaxWidth()
+                        .imePadding().verticalScroll(rememberScrollState()).padding(horizontal=18.dp)
                         .padding(top=6.dp,bottom=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         if(page!=0) Text(tabs.getOrNull(page) ?: "Developer",fontSize=30.sp,fontWeight=FontWeight.Bold)
-                        if(problem.isNotEmpty()) Text(problem,color=colors.error)
+                        if(problem.isNotEmpty()) Text(problem,Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=colors.error)
                         if(s?.health?.storageError==true) Text("History write failed. Check phone storage.",color=colors.error)
                         if(s?.stale==true && page!=0) Text("Stale data · ${s.health.message}",color=warning)
                         when(page) {
-                            0 -> {
-                                Overview(s,network) { page=4 }
-                                if(s==null || source!="USB" || s.stale) {
-                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        Button(connect) { Text("Connect USB") }
-                                        if (s==null) OutlinedButton({app.start(source)}) { Text("Start $source") }
-                                    }
-                                }
-                            }
+                            0 -> Overview(s,network,connect,{ app.start(source) },source) { page=4 }
                             1 -> Battery(app,s,source)
                             2 -> Timeline(app,source,s?.power?.ts)
-                            3 -> Device(s) { page=5 }
+                            3 -> Device(s,openDeveloper)
                             4 -> Settings(app,monitor,source,network,tick,theme,
-                                { theme=it; app.prefs.edit { putString("theme",it) } },connect,permission) { page=5 }
+                                { theme=it; app.prefs.edit { putString("theme",it) } },connect,permission,openDeveloper)
                             5 -> Developer(app,monitor,tick)
                         }
                     }
@@ -156,7 +163,7 @@ fun stamp(ts: Long?) = ts?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).f
 @Composable fun Panel(title: String="",content: @Composable ColumnScope.()->Unit) {
     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),color=colors.surface) {
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(title.isNotEmpty()) Text(title,fontWeight=FontWeight.SemiBold,fontSize=18.sp)
+            if(title.isNotEmpty()) Text(title,Modifier.semantics { heading() },fontWeight=FontWeight.SemiBold,fontSize=18.sp)
             content()
         }
     }
@@ -188,7 +195,8 @@ fun stamp(ts: Long?) = ts?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).f
     }
 }
 
-@Composable private fun Overview(s: Snapshot?,net: NetworkState,settings: ()->Unit) {
+@Composable private fun Overview(s: Snapshot?,net: NetworkState,connect: ()->Unit,start: ()->Unit,
+    source: String,settings: ()->Unit) {
     val p = s?.power
     val fresh = s!=null && !s.stale
     val accent by animateColorAsState(when {
@@ -206,9 +214,9 @@ fun stamp(ts: Long?) = ts?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).f
                 !fresh && p!=null -> "Stale readings"
                 !fresh -> "Waiting for data"
                 else -> s.mode
-            },fontSize=26.sp,fontWeight=FontWeight.Bold)
+            },Modifier.semantics { liveRegion=LiveRegionMode.Polite },fontSize=26.sp,fontWeight=FontWeight.Bold)
         }
-        Note(if(fresh) "WPHVT1K0L  ·  Updated ${stamp(p?.ts)}" else s?.health?.message ?: "Start monitoring in Settings")
+        Note(if(fresh) "WPHVT1K0L  ·  Updated ${stamp(p?.ts)}" else s?.health?.message ?: "Your saved history is still available. Resume here or choose a source in Settings.")
         if (p!=null) {
             val path = if(fresh) accent else muted
             Canvas(Modifier.fillMaxWidth().height(54.dp)) {
@@ -243,8 +251,20 @@ fun stamp(ts: Long?) = ts?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).f
                     }
                 }
             }
-            LinearProgressIndicator(progress={ ((p.loadPct ?: 0.0)/100).toFloat().coerceIn(0f,1f) },
-                color=accent,trackColor=colors.surfaceVariant,modifier=Modifier.fillMaxWidth().height(6.dp))
+            p.loadPct?.let { load ->
+                LinearProgressIndicator(progress={ (load/100).toFloat().coerceIn(0f,1f) },
+                    color=accent,trackColor=colors.surfaceVariant,modifier=Modifier.fillMaxWidth().height(6.dp))
+            }
+            if(fresh) s.alarms.forEach { Text(it,color=colors.error) }
+            else Note("Last reading at ${stamp(p.ts)}. Values may have changed.")
+        }
+        if(s==null && source!="USB") Button(start) { Text("Start $source") }
+        if(s==null || source!="USB" || s.stale) {
+            if(s!=null && source!="USB") {
+                val samples=if(source=="Replay") "Recorded readings" else "Simulated readings"
+                Note("$samples. Connect the UPS with a USB OTG data cable to see live power.")
+            }
+            OutlinedButton(connect) { Text("Connect USB") }
         }
     }
     if (p!=null) {
@@ -260,13 +280,12 @@ fun stamp(ts: Long?) = ts?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).f
                 s.alarms.isEmpty() -> "None reported"
                 else -> "${s.alarms.size} active"
             })
-            s.alarms.forEach { Text(it,color=warning) }
             if(p.quality!="reported") Note(p.quality)
         }
     }
     Panel("Gateway") {
         Detail("Connection",s?.health?.message ?: "Stopped")
         Detail("HTTPS",net.url.ifEmpty { net.status })
-        OutlinedButton(settings) { Text("Manage monitoring") }
+        OutlinedButton(settings) { Text("Dashboard settings") }
     }
 }

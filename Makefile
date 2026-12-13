@@ -1,8 +1,10 @@
 SHELL := /bin/bash
 ADB ?= adb
+PACKAGE ?= com.abdulali.powermonitor.debug
+PORT ?= 9443
 APK ?= app/build/outputs/apk/debug/app-debug.apk
 GRADLE ?= ./gradlew
-.PHONY: setup build test lint web-dev simulate install logs diagnostics release pair connect forward e2e
+.PHONY: setup build test lint web-dev simulate install logs diagnostics release pair connect forward e2e screenshots
 
 setup:
 	@command -v java >/dev/null && command -v npm >/dev/null
@@ -42,11 +44,11 @@ install:
 	$(ADB) install -r "$(APK)"
 
 logs:
-	@pid="$$($(ADB) shell pidof -s com.abdulali.powermonitor | tr -d '\r')"; \
+	@pid="$$($(ADB) shell pidof -s "$(PACKAGE)" | tr -d '\r')"; \
 	test -n "$$pid" && $(ADB) logcat --pid="$$pid"
 
 forward:
-	$(ADB) forward tcp:9443 tcp:9443
+	$(ADB) forward tcp:$(PORT) tcp:$(PORT)
 
 diagnostics:
 	@mkdir -p build
@@ -54,5 +56,11 @@ diagnostics:
 	@echo "Saved build/diagnostics.json"
 
 release:
-	@test -n "$$PM_KEYSTORE" || { echo 'Configure PM_KEYSTORE first. See docs/ubuntu.md'; exit 1; }
-	$(GRADLE) :app:assembleRelease
+	@test -n "$$PM_KEYSTORE" || { echo 'Configure signing first. See docs/release.md'; exit 1; }
+	env -u PM_KEYSTORE -u PM_KEY_ALIAS -u PM_STORE_PASSWORD -u PM_KEY_PASSWORD $(GRADLE) :app:assembleRelease
+	bash scripts/sign-apk.sh
+
+screenshots:
+	$(GRADLE) :app:testDebugUnitTest --tests '*AndroidTest.simulationRenders'
+	PM_TOUR=1 SCENARIO=MAINS bash scripts/e2e.sh
+	PM_TOUR=1 SCENARIO=LOW_BATTERY bash scripts/e2e.sh

@@ -58,16 +58,42 @@ fun desktopTls(file: File): Pair<SSLContext,String> {
     file.parentFile.mkdirs()
     val pass = "local-simulation"
     if(!file.exists()) check(ProcessBuilder("keytool","-genkeypair","-alias","simulation","-keyalg","RSA","-keysize","2048",
-        "-dname","CN=Power Monitor Simulator","-ext","SAN=ip:127.0.0.1","-validity","365","-storetype","PKCS12",
+        "-dname","CN=Voltstead Simulator","-ext","SAN=ip:127.0.0.1","-validity","365","-storetype","PKCS12",
         "-keystore",file.absolutePath,"-storepass",pass).inheritIO().start().waitFor()==0)
     val ks = KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it,pass.toCharArray()) } }
     val km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(ks,pass.toCharArray()) }
     return SSLContext.getInstance("TLS").apply { init(km.keyManagers,null,null) } to fingerprint(ks.getCertificate("simulation"))
 }
 
+// The screenshot tour always starts with its own in-memory timeline.
+private fun tourHistory(): DesktopHistory {
+    val history = DesktopHistory()
+    var offset = 0L
+    val simulator = Simulator { offset }
+    val start = now() - 24 * 60000L
+    repeat(720) {
+        val ts = start + offset
+        when (it) {
+            30 -> {
+                simulator.scenario = Scenario.OUTAGE
+                history.event(Event(ts,"Simulation","outage","Running on battery"))
+            }
+            70 -> {
+                simulator.scenario = Scenario.CHARGING
+                history.event(Event(ts,"Simulation","restored","Mains restored",80000))
+            }
+            180 -> simulator.scenario = Scenario.MAINS
+        }
+        val raw = simulator.exchange(Command.QGS)
+        history.record(Point.from(parse(Command.QGS,raw,ts),"Simulation"))
+        offset += 2000
+    }
+    return history
+}
+
 fun main() = runBlocking {
     val (tls,sha) = desktopTls(File("build/simulation.p12"))
-    val history = DesktopHistory("build/desktop.sqlite")
+    val history = if (System.getenv("PM_TOUR")=="1") tourHistory() else DesktopHistory("build/desktop.sqlite")
     val simulator = Simulator(System.getenv("REPLAY") == "1")
     simulator.scenario = Scenario.valueOf(System.getenv("SCENARIO") ?: "MAINS")
     val monitor = Monitor(simulator,history)

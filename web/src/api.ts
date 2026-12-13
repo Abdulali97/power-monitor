@@ -18,14 +18,40 @@ export type Stats={minimum:number|null;maximum:number|null;average:number|null;c
 
 let token=''
 export const setToken=(value:string)=>{token=value}
-export const headers=()=>({Authorization:'Bearer '+token})
+export const normalizeCode=(text:string)=>text.toUpperCase().replace(/[\s-]/g,'')
+export const validCode=(code:string)=>/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{12}$/.test(code)
+
+async function request(path:string, body?:object, signal=AbortSignal.timeout(body?18000:9000), credential=token){
+  const headers=new Headers()
+  if(credential && path!=='pair') headers.set('Authorization','Bearer '+credential)
+  if(body) headers.set('Content-Type','application/json')
+  const res=await fetch('/api/v1/'+path,{headers,signal,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined})
+  // A viewer request may still be in flight after a developer signs in.
+  if(res.status===401 && path!=='pair' && credential===token) window.dispatchEvent(new Event('revoked'))
+  return res
+}
+export function signOut(credential=token){
+  // Forget the token locally even if the gateway is no longer reachable.
+  void request('logout',{},undefined,credential).catch(()=>{})
+  if(credential===token) setToken('')
+}
 export async function api<T>(path:string, body?:object): Promise<T> {
-  const res=await fetch('/api/v1/'+path,{headers:{...headers(),'Content-Type':'application/json'},
-    signal:AbortSignal.timeout(body?18000:9000),method:body?'POST':'GET',body:body?JSON.stringify(body):undefined})
-  if(res.status===401 && path!=='pair') window.dispatchEvent(new Event('revoked'))
+  const res=await request(path,body)
   const message=await res.json()
   if(!res.ok) throw new Error(message.error||'Request failed')
   return message.data
+}
+export async function csv(path:string){
+  const res=await request(path+'&format=csv')
+  if(!res.ok) throw new Error('Export failed')
+  return res.text()
+}
+export function explainError(error:unknown) {
+  if(error instanceof TypeError || error instanceof Error && error.name==='TimeoutError')
+    return 'Can’t reach the phone. Check the network and the full HTTPS address in Settings.'
+  if(error instanceof Error && error.message==='Invalid or expired code')
+    return 'That code is invalid or has expired. Enter the current code on the phone.'
+  return error instanceof Error?error.message:'Request failed. Try again.'
 }
 export const fmt=(v:unknown,d=1)=>typeof v==='number' && Number.isFinite(v)?v.toFixed(d):'—'
 export const time=(ts?:number)=>ts?new Date(ts).toLocaleTimeString('en-GB'):'—'
@@ -49,17 +75,23 @@ export async function live(signal:AbortSignal, update:(value:Snapshot,mode:strin
     signal.addEventListener('abort',end)
     let timer=setTimeout(end,9000)
     try {
-      const response=await fetch('/api/v1/events',{headers:headers(),signal:stop.signal})
-      if(response.status===401) { window.dispatchEvent(new Event('revoked')); return }
+      const response=await request('events',undefined,stop.signal)
+      if(response.status===401) return
       if(!response.ok || !response.body) throw Error()
       const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
       let buffer=''
+      let received=false
       while(!signal.aborted){
         const packet=await reader.read()
-        if(packet.done) break
+        if(packet.done) {
+          // A healthy stream closes after four minutes. Back off on empty replies.
+          if(!received) throw Error()
+          break
+        }
         const {rest,snapshots}=frames(buffer+packet.value)
         buffer=rest
         for(const s of snapshots){
+          received=true
           clearTimeout(timer)
           timer=setTimeout(end,9000)
           if(!signal.aborted) update(s,'Live')
@@ -67,6 +99,8 @@ export async function live(signal:AbortSignal, update:(value:Snapshot,mode:strin
       }
     }catch {
       if(!signal.aborted){
+        clearTimeout(timer)
+        end()
         offline()
         try {
           const s=await api<Snapshot>('all')

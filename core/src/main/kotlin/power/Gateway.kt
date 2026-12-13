@@ -63,7 +63,10 @@ class Gateway(
             val out = StringBuilder()
             while (++total <= 8192 && out.length <= 2048) {
                 val ch = input.read()
-                if (ch==13) { require(input.read()==10); return out.toString() }
+                if (ch==13) {
+                    require(++total <= 8192 && input.read()==10)
+                    return out.toString()
+                }
                 require(ch in 32..126)
                 out.append(ch.toChar())
             }
@@ -80,17 +83,30 @@ class Gateway(
             headers[name] = row.substringAfter(':').trim()
         }
         require("transfer-encoding" !in headers && "content-encoding" !in headers && "expect" !in headers)
-        val size = headers["content-length"]?.toInt() ?: 0
+        val size = headers["content-length"]?.let {
+            require(it.isNotEmpty() && it.all { digit -> digit in '0'..'9' })
+            it.toInt()
+        } ?: 0
         require(size in 0..4096 && (first[0]=="POST" || size==0))
         val bytes = ByteArray(size)
         DataInputStream(input).readFully(bytes)
         return Request(first[0],first[1],headers,String(bytes,Charsets.UTF_8),s.inetAddress.hostAddress!!)
     }
 
+    private fun trustedRequest(r: Request): Boolean {
+        if (r.headers["host"] != host || r.headers["origin"]?.let { it != url } == true) return false
+        return when (r.headers["sec-fetch-site"]) {
+            null, "same-origin", "none" -> true
+            // Opening a link from another app can be a cross-site navigation.
+            // Only the public pairing page can be opened this way.
+            "same-site", "cross-site" -> r.method == "GET" && (r.route == "/" || r.route == "/index.html") &&
+                r.headers["sec-fetch-mode"] == "navigate" && r.headers["sec-fetch-dest"] == "document"
+            else -> false
+        }
+    }
+
     private fun route(r: Request): Reply {
-        if(r.headers["host"]!=host || r.headers["origin"]?.let { it!=url }==true ||
-            r.headers["sec-fetch-site"]?.let { it !in setOf("same-origin","none") }==true)
-            return api.failure(403,"Invalid origin or host")
+        if (!trustedRequest(r)) return api.failure(403,"Invalid origin or host")
         if(r.route.startsWith("/api/")) return runBlocking { api.handle(r) }
         if(r.method!="GET") return api.failure(405,"Read only")
         val name = if(r.route=="/") "index.html" else r.route.drop(1)

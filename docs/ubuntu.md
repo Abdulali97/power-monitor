@@ -1,19 +1,6 @@
-# Ubuntu build, install and update
+# Install on Android from Ubuntu
 
-## Build prerequisites
-
-Use a JDK 17 installation with `java`, `javac` and `keytool` on PATH, Node 22.13+ or 24, npm, Python 3, Make and the official Android SDK command-line tools. Set `ANDROID_HOME` to your SDK directory and add `$ANDROID_HOME/cmdline-tools/latest/bin` and `$ANDROID_HOME/platform-tools` to PATH. Review the SDK licenses with `sdkmanager --licenses`. SDK platform 35, build tools 35.0.0 and platform tools are required. ADB from current platform tools supports wireless pairing.
-
-```bash
-git clone --branch dev/android-gateway https://github.com/Abdulali97/power-monitor.git
-cd power-monitor
-make setup
-make build test lint
-(cd web && npx playwright install --with-deps chromium firefox)
-make e2e
-```
-
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. CI also uploads a debug APK and test reports. The Gradle Wrapper checks the distribution SHA-256. The first build downloads dependencies. Dashboard changes are included automatically when you rebuild.
+Start with a [local build](build.md) or an extracted [Actions artifact](https://github.com/Abdulali97/power-monitor/actions/workflows/android.yml). Install the Android SDK platform tools for ADB. Android 11 and newer support wireless pairing. With Android 10, enable USB debugging, connect a data cable, confirm the computer on the phone and start at `adb devices -l`.
 
 ## Pair once, reconnect as needed
 
@@ -34,25 +21,7 @@ Replace both example ports and the address. Use `ANDROID_SERIAL` for multiple de
 
 **ADB only** binds the gateway to the phone’s loopback. Set the app port to 9443 and use `make forward`, then open `https://127.0.0.1:9443` on Ubuntu. Recheck the phone’s certificate fingerprint and pair normally. Stop the desktop simulator first. Use `adb forward --remove tcp:9443` to remove the forward. The private Wi-Fi option binds the displayed Wi-Fi IP directly and works without ADB.
 
-## Keep history across updates
-
-The package is `com.abdulali.powermonitor`. Increase `versionCode` monotonically and use semantic `versionName` values in `app/build.gradle.kts`. `make install` uses `adb install -r`. Android preserves private data for updates with the same package and signing identity. Never uninstall to resolve a key mismatch without first exporting history. Rebuild with the original key. Automatic downgrade and silent installation are unsupported.
-
-**Important for CI** — A new Actions runner generates its own debug key. These APKs are for evaluation. Use one persistent key from the first long-lived installation. A local debug key also needs to be preserved. To set up a persistent release key, run this once on your trusted workstation and store an encrypted backup separately.
-
-```bash
-keytool -genkeypair -storetype JKS -keystore /secure/location/power.jks \
-  -alias power -keyalg RSA -keysize 3072 -validity 10000
-export PM_KEYSTORE=/secure/location/power.jks PM_KEY_ALIAS=power
-read -rsp 'Store password ' PM_STORE_PASSWORD && echo
-read -rsp 'Key password ' PM_KEY_PASSWORD && echo
-export PM_STORE_PASSWORD PM_KEY_PASSWORD
-make release
-make install APK=app/build/outputs/apk/release/app-release.apk
-unset PM_KEY_PASSWORD PM_STORE_PASSWORD PM_KEY_ALIAS PM_KEYSTORE
-```
-
-For CI use protected Actions secrets `PM_KEYSTORE_BASE64` (the single-line base64 representation of the JKS), `PM_KEY_ALIAS`, `PM_STORE_PASSWORD` and `PM_KEY_PASSWORD`. Base64 is an encoding. Keep it private. Only a manual run of the reviewed workflow on main uses these secrets, after the PR is merged. Routine branch builds do not receive the key. Never use a production release key to sign an untrusted or debuggable build.
+Use `make logs` with Voltstead Dev or `make logs PACKAGE=com.abdulali.powermonitor` for a release. For a non-default port use `make forward PORT=9444` and open the matching HTTPS URL. The [release guide](release.md) explains Android signing keys and how to keep history across updates.
 
 ## Data transfer
 

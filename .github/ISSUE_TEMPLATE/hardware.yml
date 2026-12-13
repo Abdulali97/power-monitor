@@ -1,0 +1,26 @@
+name: UPS compatibility
+description: Request a new hardware profile or report a known model.
+title: "[Hardware] "
+body:
+  - type: markdown
+    attributes:
+      value: Omit serial numbers and private labels. Use observations you already have. Leave the power and connected equipment alone.
+  - type: input
+    id: model
+    attributes:
+      label: Manufacturer and exact UPS model
+      placeholder: FARBER WPHVT1K0L
+    validations:
+      required: true
+  - type: input
+    id: identifiers
+    attributes:
+      label: Firmware, USB VID and PID, protocol if known
+      placeholder: "00678.14, 0665:5161, PI01"
+  - type: textarea
+    id: observation
+    attributes:
+      label: What have you seen?
+      description: Include the phone or computer, cable, power ratings and how readings compare with the front panel.
+    validations:
+      required: true

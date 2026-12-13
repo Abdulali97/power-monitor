@@ -42,7 +42,11 @@ class Api(val monitor: Monitor, val access: Access, val console: Console) {
                     session.developer -> "Developer paired"
                     else -> "Viewer paired"
                 })
-                return if(session == null) failure(401,"Invalid or expired code") else data(session)
+                return when {
+                    session != null -> data(session)
+                    access.sessionLimitReached() -> failure(429,"Session limit reached. Sign out on another device or revoke all sessions on the phone.")
+                    else -> failure(401,"Invalid or expired code")
+                }
             }
             if (!access.allowed(r.token)) return failure(401,"Pair with the phone")
             if (path == "logout" && r.method=="POST") { access.logout(r.token); return data(true) }

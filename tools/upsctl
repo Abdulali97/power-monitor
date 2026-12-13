@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local Power Monitor client. Only a verified TLS peer receives a credential."""
+"""Local Voltstead client. Only a verified TLS peer receives a credential."""
 import argparse
 import getpass
 import hashlib

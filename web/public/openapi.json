@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Power Monitor",
+    "title": "Voltstead",
     "version": "1.0.0",
     "description": "Private HTTPS only. Times are Unix milliseconds except originalTs in seconds. Times in queries are inclusive since and exclusive before."
   },
@@ -327,6 +327,16 @@
       "post": {
         "summary": "Exchange a single-use phone code",
         "responses": {
+          "429": {
+            "description": "Too many pairing attempts or 24 sessions already active. For a full session list, sign out another client or revoke all sessions on the phone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "200": {
             "description": "Success",
             "content": {

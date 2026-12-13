@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 const notices = [
-  'Power Monitor uses Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX and ZXing under Apache License 2.0. The full license is included below.'
+  await readFile('../LICENSE','utf8'),
+  'Voltstead uses Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX and ZXing under Apache License 2.0. The full license is included below.'
 ]
 const files = ['@fontsource-variable/inter/LICENSE','lucide-react/LICENSE','react/LICENSE','react-dom/LICENSE',
   'scheduler/LICENSE','echarts/NOTICE','echarts/LICENSE','echarts/licenses/LICENSE-d3','zrender/LICENSE',

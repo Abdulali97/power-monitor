@@ -44,7 +44,7 @@ object Tls {
                         setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512)
                     }
                 }
-                .setCertificateSubject(X500Principal("CN=Power Monitor"))
+                .setCertificateSubject(X500Principal("CN=Voltstead"))
                 .setCertificateNotAfter(Date(System.currentTimeMillis()+10L*365*86400000))
                 .build()
             KeyPairGenerator.getInstance(algorithm,"AndroidKeyStore").apply { initialize(spec); generateKeyPair() }

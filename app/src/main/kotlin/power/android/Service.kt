@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 const val START = "power.START"
 const val STOP = "power.STOP"
-const val USB_ACCESS = "com.abdulali.powermonitor.USB_PERMISSION"
+const val USB_ACCESS = BuildConfig.APPLICATION_ID + ".USB_PERMISSION"
 
 data class NetworkState(val status: String="Off",val url: String="",val fingerprint: String="")
 
@@ -31,7 +31,7 @@ class PowerApp : Application() {
         RoomHistory(Room.databaseBuilder(this,PowerDatabase::class.java,"power.sqlite")
             .addMigrations(MIGRATE_1_2).build())
     }
-    val access = Access()
+    val access = Access(SystemClock::elapsedRealtime)
     val monitor = MutableStateFlow<Monitor?>(null)
     val network = MutableStateFlow(NetworkState())
     val problem = MutableStateFlow("")
@@ -96,7 +96,7 @@ class MonitorService : Service() {
     }
     private fun alert(e: Event) {
         if (e.type in listOf("outage","restored","warning","disconnect") && app.prefs.getBoolean("alerts",true))
-            post(20+e.type.hashCode()%1000,notification("Power Monitor · ${e.source}",e.message,true))
+            post(20+e.type.hashCode()%1000,notification("${getString(R.string.app_name)} · ${e.source}",e.message,true))
     }
 
     override fun onStartCommand(intent: Intent?,flags: Int,startId: Int): Int {
@@ -117,7 +117,7 @@ class MonitorService : Service() {
             else -> 0
         }
         try {
-            ServiceCompat.startForeground(this,1,notification("Power Monitor · $source","Starting…"),kind)
+            ServiceCompat.startForeground(this,1,notification("${getString(R.string.app_name)} · $source","Starting…"),kind)
         } catch (_: Exception) {
             app.problem.value="Android blocked the service. Start again with the app open."
             stopSelf()
@@ -142,7 +142,7 @@ class MonitorService : Service() {
         app.monitor.value=m
         launch { serve(m) }
         launch {
-            val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"PowerMonitor:Usb")
+            val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Voltstead:Usb")
                 .apply { setReferenceCounted(false) }
             var last = ""
             try {

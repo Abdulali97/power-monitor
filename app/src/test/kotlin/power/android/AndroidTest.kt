@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.database.sqlite.SQLiteDatabase
 import android.os.Looper
+import androidx.compose.ui.semantics.*
+import androidx.core.view.descendants
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.*
@@ -22,6 +24,8 @@ import java.time.Duration
 @Config(sdk=[34],qualifiers="w412dp-h892dp-xxhdpi")
 class AndroidTest {
     private val app get() = ApplicationProvider.getApplicationContext<PowerApp>()
+    @After fun closeHistory() = app.history.db.close()
+
     @Test fun migrationImportAndReopen() {
         val name="upgrade.db"
         val data=JSONObject(javaClass.getResourceAsStream("/power.android.PowerDatabase/1.json")!!.bufferedReader().readText())
@@ -82,22 +86,102 @@ class AndroidTest {
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun simulationRenders() {
         app.prefs.edit().putBoolean("running",false).putString("theme","Dark").commit()
-        val m=Monitor(Simulator(),app.history)
-        val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
-        val job=scope.launch { m.run() }
+        val sim = Simulator()
+        val monitor = Monitor(sim,app.history)
+        val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
+        // Generate two minutes of history without a two-minute wait or a physical UPS.
+        runBlocking(Dispatchers.IO) {
+            var elapsed = 0L
+            val generator = Simulator { elapsed }
+            generator.scenario = Scenario.CHARGING
+            val start = now() - 120000
+            repeat(60) {
+                val raw = generator.exchange(Command.QGS)
+                app.history.record(Point.from(parse(Command.QGS,raw,start+elapsed),"Simulation"))
+                elapsed += 2000
+            }
+            app.history.event(Event(start-60000,"Simulation","outage","Running on battery"))
+            app.history.event(Event(start-20000,"Simulation","restored","Mains restored",40000))
+        }
+        val job = scope.launch { monitor.run() }
         try {
-            runBlocking { withTimeout(15000) { while (m.snapshot().readings.size<8) delay(100) } }
-            assertFalse(m.snapshot().stale)
-            app.monitor.value=m
-            val controller=Robolectric.buildActivity(MainActivity::class.java).setup()
-            val view=controller.get().window.decorView
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
-            val bmp=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bmp))
-            val out=File("build/reports/simulation.png")
-            out.parentFile?.mkdirs()
-            out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG,100,it) }
-            assertTrue(out.length()>10000)
+            runBlocking { withTimeout(15000) { while (monitor.snapshot().readings.size<24) delay(100) } }
+            assertFalse(monitor.snapshot().stale)
+            app.monitor.value = monitor
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            val view = controller.get().window.decorView as android.view.ViewGroup
+            val looper = Shadows.shadowOf(Looper.getMainLooper())
+            fun settle() = looper.idleFor(Duration.ofMillis(500))
+            settle()
+            val compose = view.descendants.filterIsInstance<androidx.compose.ui.platform.ViewRootForTest>().first()
+            fun nodes() = compose.semanticsOwner.getAllSemanticsNodes(mergingEnabled=true)
+            fun tap(label: String) {
+                val target = nodes().first { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true &&
+                        node.config.contains(SemanticsActions.OnClick)
+                }
+                assertTrue(target.config[SemanticsActions.OnClick].action!!.invoke())
+                settle()
+            }
+            fun capture(name: String) {
+                val bmp = Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(bmp))
+                val out = File("build/reports/screens/android-$name.png")
+                out.parentFile?.mkdirs()
+                out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG,100,it) }
+                bmp.recycle()
+                assertTrue(out.length()>10000)
+            }
+            capture("overview")
+            for (tab in listOf("Battery","History","Device","Settings")) {
+                tap(tab)
+                capture(tab.lowercase())
+            }
+            app.access.enableDeveloper()
+            tap("Developer access")
+            tap("help")
+            assertTrue(nodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Run" } == true
+            })
+            capture("developer")
+            app.access.revoke()
+            tap("Settings")
+            fun scrollBy(delta: Float) {
+                val scroller = nodes().first { it.config.contains(SemanticsProperties.VerticalScrollAxisRange) }
+                assertTrue(scroller.config[SemanticsActions.ScrollBy].action!!.invoke(0f,delta))
+                looper.idleFor(Duration.ofSeconds(2))
+            }
+            // Only the reserved example address appears in this capture. No live network is used.
+            val example = "https://192.0.2.1:9443"
+            tap("Enable HTTPS gateway")
+            app.network.value = NetworkState("Online on phone",example,"Example certificate")
+            settle()
+            scrollBy(view.height * 0.43f)
+            capture("sharing")
+            tap("Copy HTTPS address")
+            val clipboard = app.getSystemService(android.content.ClipboardManager::class.java)
+            assertEquals(example,clipboard.primaryClip!!.getItemAt(0).text.toString())
+            tap("Open dashboard")
+            assertEquals(example,Shadows.shadowOf(controller.get()).nextStartedActivity.dataString)
+            tap("Enable HTTPS gateway")
+            app.network.value = NetworkState()
+            settle()
+            scrollBy(view.height * 3f)
+            capture("preferences")
+            tap("Light")
+            tap("Overview")
+            sim.scenario = Scenario.LOW_BATTERY
+            monitor.reconnect()
+            runBlocking { withTimeout(5000) { while ("Low battery" !in monitor.snapshot().alarms) delay(100) } }
+            // Invalidate the cached UI snapshot without depending on the host wall clock.
+            app.monitor.value = null
+            settle()
+            app.monitor.value = monitor
+            settle()
+            assertTrue(nodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "On battery" } == true
+            })
+            capture("outage")
             controller.pause().stop().destroy()
         } finally { runBlocking { job.cancelAndJoin() }; scope.cancel() }
     }

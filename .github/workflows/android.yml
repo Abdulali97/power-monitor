@@ -1,15 +1,20 @@
-name: Power Monitor
+name: Voltstead CI
 on:
   push:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sign_release:
+        description: "Build a signed release APK from main"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: power-${{ github.ref }}
+  group: voltstead-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,20 +23,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - run: make setup
@@ -39,27 +44,17 @@ jobs:
         run: |
           ./gradlew :app:assembleDebug :core:test :app:testDebugUnitTest :app:lintDebug
           npm test --prefix web
-      - name: Verify APK
-        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: power-monitor-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-      - name: Build isolated dashboard check for existing debug installations
-        run: ./gradlew :app:assembleDebug -PdashboardCheck
-      - uses: actions/upload-artifact@v4
-        with:
-          name: power-monitor-dashboard-check
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      - name: Validate package and bundled assets
+        run: |
+          python3 scripts/check-apk.py app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          cd app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
       - name: Browser tests
         run: |
-          cd web
-          npx playwright install --with-deps chromium firefox
-          cd ..
+          (cd web && npx playwright install --with-deps chromium firefox)
           make e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: test-reports
@@ -67,25 +62,43 @@ jobs:
             app/build/reports/
             core/build/reports/
             build/*.png
-      - name: Sign release on trusted manual builds
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: voltstead-debug
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: voltstead-screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: error
+      - name: Build release without credentials
+        if: github.event_name == 'workflow_dispatch' && inputs.sign_release && github.ref == 'refs/heads/main'
+        run: |
+          ./gradlew :app:assembleRelease :app:lintRelease
+          python3 scripts/check-apk.py app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Sign and verify release
+        if: github.event_name == 'workflow_dispatch' && inputs.sign_release && github.ref == 'refs/heads/main'
         env:
           KEY: ${{ secrets.PM_KEYSTORE_BASE64 }}
           PM_KEY_ALIAS: ${{ secrets.PM_KEY_ALIAS }}
           PM_STORE_PASSWORD: ${{ secrets.PM_STORE_PASSWORD }}
           PM_KEY_PASSWORD: ${{ secrets.PM_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEY" ]; then echo "Release signing is not configured"; exit 0; fi
+          : "${KEY:?Configure signing secrets as described in docs/release.md}"
           export PM_KEYSTORE="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$PM_KEYSTORE"' EXIT
           umask 077
           printf %s "$KEY" | base64 --decode > "$PM_KEYSTORE"
           unset KEY
-          make release
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+          bash scripts/sign-apk.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch' && inputs.sign_release && github.ref == 'refs/heads/main'
         with:
-          name: power-monitor-release
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: ignore
+          name: voltstead-release
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/app-release.apk.sha256
+          if-no-files-found: error

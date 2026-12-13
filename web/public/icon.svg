@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#70ecab"/><path d="M26 5 10 27h12l-2 16 18-23H25Z" fill="#0f211a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Voltstead">
+  <rect width="96" height="96" rx="24" ry="24" fill="#67e6a4"/>
+  <path fill="#116c55" d="M12 23H30L43 51L38 82Z"/>
+  <path fill="#082820" d="M43 51L56 14H78L59 41H76L38 82Z"/>
+</svg>
